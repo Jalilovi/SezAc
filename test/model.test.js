@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { copy } from '../public/i18n.js';
 import { lessons } from '../public/lessons.js';
-import { checked, labels, programs, universities, words } from '../public/catalog.js';
-import { includesQuery, parseRoute, score, searchPrograms, searchWords } from '../public/model.js';
+import { checked, faculties, labels, mainGuide, programs, universities, words } from '../public/catalog.js';
+import { includesQuery, parseRoute, score, searchPrograms, searchUniversity, searchWords } from '../public/model.js';
 
 const bilingual = data => assert.ok(data.az.trim() && data.ka.trim());
 
@@ -41,25 +41,72 @@ test('dictionary matches the selected language, including Azerbaijani capital le
   assert.ok(words.every(row => row.length === 4 && row.every(Boolean)));
 });
 
-test('catalog filters compose and program names can be searched in either language', () => {
-  assert.equal(searchPrograms(programs, '', {
-    city: 'tbilisi', degree: 'bachelor', field: 'computing', language: 'ka', university: 'gtu'
-  }, 'az').length, 2);
-  assert.deepEqual(searchPrograms(programs, 'ფინანსები', { city: 'batumi' }, 'az').map(item => item.id), ['bsu-finance']);
-  assert.equal(searchPrograms(programs, '', { university: 'cu', language: 'ka' }, 'ka').length, 0);
-  assert.equal(searchPrograms(programs, 'Economics', { language: 'en' }, 'ka')[0].id, 'cu-economics');
+test('catalog filters compose across institution, faculty, language, degree and city', () => {
+  const filters = { university: 'u_003', faculty: 'u_003-ims', city: 'tbilisi', degree: 'bachelor', language: 'ka' };
+  const candidates = searchPrograms(programs, 'İnformatika', filters, 'az');
+  assert.ok(candidates.some(item => item.id === 'gtu-informatics'));
+  assert.ok(candidates.every(item => item.faculty === filters.faculty && item.university === filters.university));
+  for (const query of ['ფინანსები', 'MALİYYƏ', '1140135']) {
+    assert.ok(searchPrograms(programs, query, { university: 'u_114', city: 'batumi' }, 'az').some(item => item.id === 'bsu-finance'));
+  }
+  assert.ok(searchUniversity(universities.eqe_215149248, 'Yeni Gürcü Universiteti', 'az'));
+  assert.equal(searchPrograms(programs, '', { university: 'eqe_215149248' }, 'ka').length, 0);
+  assert.equal(searchPrograms(programs, '', { university: 'u_181' }, 'ka').length, 0);
+  assert.equal(searchPrograms(programs, 'ქართულ ენაში მომზადება', {}, 'ka').length, 0);
+  assert.equal(searchPrograms(programs, '1+4', {}, 'az').length, 0);
 });
 
-test('catalog records point to official HTTPS sources and have valid filter keys', () => {
+test('catalog verifies every institution, faculty and program is bilingual and consistently keyed', () => {
   assert.match(checked, /^\d{4}-\d{2}-\d{2}$/);
+  assert.equal(programs.length, 676);
+  assert.equal(Object.keys(universities).length, 60);
+  assert.equal(Object.keys(faculties).length, 67);
   assert.equal(new Set(programs.map(program => program.id)).size, programs.length);
+  assert.equal(new Set(programs.map(program => [program.university, program.title.ka, program.degree, program.language, program.city].join('|'))).size, programs.length);
+  const national = programs.filter(item => item.page);
+  assert.equal(national.length, 674);
+  assert.equal(new Set(national.map(item => item.code)).size, national.length);
+  assert.match(mainGuide, /^https:\/\/edu\.aris\.ge\//);
+  for (const institution of Object.values(universities)) {
+    bilingual(institution.title);
+    assert.match(institution.number, /^\d{9}$/);
+    assert.match(new URL(institution.source).hostname, /(^|\.)eqe\.ge$/);
+  }
+  for (const unit of Object.values(faculties)) {
+    bilingual(unit.title);
+    assert.ok(universities[unit.university]);
+    assert.equal(new URL(unit.url).protocol, 'https:');
+  }
   for (const program of programs) {
     bilingual(program.title);
-    bilingual(universities[program.university].title);
-    for (const key of [program.degree, program.field, program.language]) bilingual(labels[key]);
-    for (const url of [program.source, program.admission, program.feeSource].filter(Boolean)) {
-      assert.match(new URL(url).hostname, /(^|\.)(?:gtu\.ge|(?:cu|bsu)\.edu\.ge)$/);
-      assert.equal(new URL(url).protocol, 'https:');
+    assert.ok(universities[program.university]);
+    assert.ok(program.qualification);
+    assert.ok(!/ქართულ ენაში მომზადება|ქართულის, როგორც მეორე ენისა|1\s*\+\s*4/.test(program.title.ka));
+    if (program.faculty) assert.equal(faculties[program.faculty].university, program.university);
+    for (const key of [program.degree, program.language, program.city].filter(Boolean)) bilingual(labels[key]);
+    if (program.ects) assert.ok(program.creditSource?.startsWith('https://'));
+    if (program.page) {
+      assert.match(program.code, /^\d{7}$/);
+      assert.ok(program.page >= 35 && program.page < 869);
+      assert.ok(Number.isInteger(program.seats) && program.seats >= 0);
+      assert.ok(program.exams.length >= 2);
+      program.exams.forEach(([id]) => bilingual(labels[id]));
     }
   }
+});
+
+test('national fees and exams remain separate from October and university-only records', () => {
+  const computing = programs.find(p => p.id === 'cu-computer-science');
+  assert.equal(computing.fee, 6990);
+  assert.equal(computing.seats, 35);
+  assert.equal(computing.page, 628);
+  assert.ok(computing.exams.some(exam => exam[0] === 'physics' && exam[2]));
+  assert.equal(computing.ects, 180);
+  assert.equal(computing.years, 3);
+  bilingual(computing.completion);
+  const gtu = programs.find(p => p.id === 'gtu-architecture');
+  assert.equal(gtu.ects, 120);
+  assert.equal(gtu.page, undefined);
+  assert.equal(gtu.seats, undefined);
+  assert.deepEqual(gtu.exams, []);
 });

@@ -1,6 +1,6 @@
 # SezAc · Sezar Academia
 
-Gürcistan’daki öğrenciler için Azerbaycanca ve Gürcüce eğitim platformu. İlk sürümde altı özgün ders, ders başına üç soru, 28 örnekli eğitim terimi ve üç üniversiteden sekiz program bulunur. Dersler, test, sözlük ve katalog ziyaretçilere açıktır. Google ile oturum açanlar test sonuçlarını ve programları kendi hesaplarına kaydeder.
+Gürcistan’daki öğrenciler için Azerbaycanca ve Gürcüce eğitim platformu. İlk sürümde altı özgün ders, ders başına üç soru, 28 örnekli eğitim terimi ve 60 üniversiteden 676 program bulunur. Dersler, test, sözlük ve katalog ziyaretçilere açıktır. Google ile oturum açanlar test sonuçlarını ve programları kendi hesaplarına kaydeder.
 
 ## Yerel önizleme
 
@@ -29,7 +29,7 @@ Tarayıcıda [127.0.0.1:4173](http://127.0.0.1:4173/) adresini açın. Sunucu ya
 
 - Gürcistan’da konuya göre eğitim içeriği için [Gürcüce Khan Academy](https://ka.khanacademy.org/), [Teleskola](https://mes.gov.ge/content.php?csrt=16502267764547343675&id=10249&lang=eng) ve Gürcistan Eğitim Bakanlığının [iSkola ve diğer dijital kaynaklar değerlendirmesi](https://mes.gov.ge/uploads/files/2342.pdf#page=32) incelendi. Uluslararası [Khan Academy matematik kataloğu](https://www.khanacademy.org/math), konu grupları ve dersten uygulamaya geçişe örnek oldu.
 - Sözlükte iki dilde örnek cümleleri kelimeyle birlikte sunmak için [Cambridge Dictionary](https://dictionary.cambridge.org/dictionary/english/assignment) incelendi. Katalog aramasında [UCAS Explore](https://www.ucas.com/explore/search) örneğindeki program ve kurum üzerinden göz atma modeli değerlendirildi.
-- Programlar için [Caucasus University lisans kataloğu](https://www.cu.edu.ge/en/cu-international-students/programs-english/ba-international-students) ve [uluslararası kabul rehberi](https://www.cu.edu.ge/en/cu-international-students/international-how-to-apply), [Georgian Technical University lisans](https://gtu.ge/en/apply/bachelor/ims/geo.php/) ve [lisansüstü sayfası](https://gtu.ge/en/apply/masters/arch/geo.php), [GTU ücretler SSS](https://gtu.ge/en/apply/faq.php) ve [Batumi Shota Rustaveli State University Finans programı](https://bsu.edu.ge/text_files/en_file_3242_1.pdf) kullanıldı. Her program ayrıntısında resmî ad, kaynak ve kontrol tarihi yer alır. Katalog tüm üniversiteleri veya kabul dönemlerini kapsamaz. Doğrulanamayan alanlar arayüzde işaretlenir.
+- Üniversite kataloğunda EQE yetki sicili, NAEC’nin 2026 Ağustos ana kabul ve Ekim ek yerleştirme rehberleri ile üniversite sayfaları kullanıldı. [Kapsam, sayımlar ve kurum bazında eksikler](CATALOG.md).
 - Kimlik doğrulama ve hesap erişimi için [Supabase Google OAuth](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) ve [PostgreSQL satır düzeyi güvenlik](https://supabase.com/docs/guides/database/postgres/row-level-security) belgeleri kullanıldı.
 
 ## Görsel varlıklar

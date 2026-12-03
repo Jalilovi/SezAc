@@ -1,8 +1,9 @@
 import { copy } from './i18n.js';
 import { lessons } from './lessons.js';
-import { checked, labels, universities, programs, words } from './catalog.js';
+import { faculties, universities, programs, words } from './catalog.js';
+import { universityViews } from './university-view.js';
 import { icon } from './icons.js';
-import { includesQuery, parseRoute, programValue, score, searchPrograms, searchWords } from './model.js';
+import { includesQuery, parseRoute, score, searchWords } from './model.js';
 import { accountConfigured, googleSignIn, openAccount, readStudent, recordAttempt, setBookmark, signOut } from './account.js';
 
 const main = document.querySelector('#main');
@@ -15,8 +16,9 @@ const sections = [
   ['dictionary', 'translate', 'blue', words.length, 'wordCount'],
   ['universities', 'campus', 'violet', programs.length, 'programCount']
 ];
-const filterKeys = ['university', 'city', 'degree', 'field', 'language'];
 const filters = {};
+let catalogMode = 'institutions';
+let catalogPage = 0;
 const queries = { lessons: '', tests: '', dictionary: '', universities: '' };
 const subjects = { lessons: '', tests: '' };
 const quizzes = new Map();
@@ -41,7 +43,6 @@ const esc = value => String(value).replace(/[&<>"']/g, char => ({
 })[char]);
 const href = (page, id) => `#/${page === 'home' ? '' : page}${id ? '/' + id : ''}`;
 const count = (value, key) => `${value} ${t(key)}`;
-const label = (key, value) => l(key === 'university' ? universities[value].title : labels[value]);
 const date = value => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'Asia/Tbilisi' }).format(new Date(value));
 
 function link(page, key, classes = 'button', id) {
@@ -234,67 +235,22 @@ function dictionaryResults() {
     </article>`).join('')}</div>`;
 }
 
-function catalog() {
-  return `${heading(t('universities'), t('scope'))}
-    <div class="catalog-controls">${searchField('universities', 'searchPrograms')}
-      <fieldset class="filter-box"><legend>${t('filters')}</legend>
-        <div class="filter-grid">${filterKeys.map(key => `
-          <label><span>${t(key === 'language' ? 'instruction' : key)}</span>
-            <select data-filter="${key}"><option value="">${t('all')}</option>
-              ${[...new Set(programs.map(program => programValue(program, key)))].map(value =>
-                `<option value="${value}" ${filters[key] === value ? 'selected' : ''}>${label(key, value)}</option>`).join('')}
-            </select>
-          </label>`).join('')}</div>
-        ${action('reset-filters', 'reset', 'quiet-button')}
-      </fieldset>
-    </div>
-    <div id="results">${catalogResults()}</div>`;
+function views() {
+  return universityViews({
+    lang, query: queries.universities, filters, mode: catalogMode, page: catalogPage,
+    context: { heading, esc, date, empty }
+  });
 }
 
-function catalogResults() {
-  const matches = searchPrograms(programs, queries.universities, filters, lang);
-  if (!matches.length) return empty('tryFilters');
-  return `<p class="result-count">${count(matches.length, 'programCount')}</p><div class="listing">${matches.map(program => {
-    const university = universities[program.university];
-    return `<article class="tile program">
-      <div class="card-top"><span class="symbol violet">${icon('campus')}</span><span class="tag">${l(labels[program.degree])}</span></div>
-      <h2>${l(program.title)}</h2><p>${l(university.title)}</p>
-      <div class="program-meta">${l(labels[university.city])} · ${l(labels[program.language])}</div>
-      <div class="tile-bottom"><time datetime="${checked}">${date(checked)}</time>${link('universities', 'details', 'text-link', program.id)}</div>
-    </article>`;
-  }).join('')}</div>`;
-}
-
-function programDetail(program) {
-  if (!program) return missingPage();
-  const university = universities[program.university];
+function programPage(program) {
   const saved = student.saved.has(program.id);
-  const facts = [
-    ['city', l(labels[university.city])], ['degree', l(labels[program.degree])],
-    ['field', l(labels[program.field])], ['instruction', l(labels[program.language])],
-    ['credits', program.ects + ' ECTS'], ['latest', `<time datetime="${checked}">${date(checked)}</time>`]
-  ];
-  const sourceLink = (url, key) => `<a class="text-link" href="${url}" target="_blank" rel="noopener noreferrer">${t(key)}</a>`;
-  return `<article class="reading">
-    ${link('universities', 'backPrograms', 'back-link')}
-    <div class="meta"><span class="symbol violet">${icon('campus')}</span></div>
-    ${heading(l(program.title), l(university.title))}
-    <div class="reading-body">
-      <p class="official"><strong>${t('official')}</strong><br><span lang="en">${program.official} · ${university.official}</span></p>
-      <dl class="facts">${facts.map(([key, value]) => `<div><dt>${t(key)}</dt><dd>${value}</dd></div>`).join('')}</dl>
-      <h2>${t('fees')}</h2><p>${program.fee ? `<strong>${program.fee}</strong> · ${l(program.feeNote)}` : t('unknown')}</p>
-      ${program.feeSource ? `<p>${sourceLink(program.feeSource, 'fees')}</p>` : ''}
-      <h2>${t('requirements')}</h2><p>${program.requirements ? l(program.requirements) : t('unknown')}</p>
-      <h2>${t('deadline')}</h2><p>${program.deadline ? l(program.deadline) : t('unknown')}</p>
-      <div class="actions compact">${sourceLink(program.source, 'source')}${program.admission ? sourceLink(program.admission, 'admission') : ''}</div>
-      <div class="actions">
-        ${user ? `<button class="button primary" type="button" data-action="bookmark" ${bookmarkBusy || dataState === 'dataLoading' ? 'disabled' : ''}>
-          ${icon('bookmark', 19)}${t(bookmarkBusy ? 'saving' : saved ? 'unsave' : 'save')}</button>` : action('bookmark-sign-in', 'save', 'button primary')}
-      </div>
-      ${message(feedback, feedback === 'dataError' ? 'error' : 'success')}
-      ${!user && authState === 'authError' ? message('authError', 'error') : ''}
+  const controls = `<div class="actions">
+    ${user ? `<button class="button primary" type="button" data-action="bookmark" ${bookmarkBusy || dataState === 'dataLoading' ? 'disabled' : ''}>
+      ${icon('bookmark', 19)}${t(bookmarkBusy ? 'saving' : saved ? 'unsave' : 'save')}</button>` : action('bookmark-sign-in', 'save', 'button primary')}
     </div>
-  </article>`;
+    ${message(feedback, feedback === 'dataError' ? 'error' : 'success')}
+    ${!user && authState === 'authError' ? message('authError', 'error') : ''}`;
+  return views().programDetail(program, controls);
 }
 
 function panel() {
@@ -343,7 +299,12 @@ function pageContent() {
     case 'tests': return lessonList('tests');
     case 'quiz': return quizPage(lesson);
     case 'dictionary': return dictionary();
-    case 'universities': return route.id ? programDetail(programs.find(item => item.id === route.id)) : catalog();
+    case 'universities': {
+      if (!route.id) return views().list();
+      if (universities[route.id]) return views().institution(route.id);
+      const program = programs.find(item => item.id === route.id);
+      return program ? programPage(program) : missingPage();
+    }
     case 'panel': return panel();
     default: return missingPage();
   }
@@ -375,7 +336,7 @@ function refreshResults() {
   const results = main.querySelector('#results');
   if (!results) return;
   const content = route.page === 'dictionary' ? dictionaryResults() :
-    route.page === 'universities' ? catalogResults() : lessonResults(route.page);
+    route.page === 'universities' ? views().results() : lessonResults(route.page);
   results.innerHTML = content;
   announce(results.querySelector('.result-count, .empty strong')?.textContent ||
     count(results.querySelectorAll('.tile').length, route.page === 'tests' ? 'testCount' : 'lessonCount'));
@@ -512,8 +473,18 @@ document.addEventListener('click', event => {
     renderHeader();
     focusMain();
   }
-  const { language, subject, direction: selectedDirection, action: name } = trigger.dataset;
-  if (language) {
+  const { language, subject, direction: selectedDirection, action: name, catalogMode: mode, catalogPage: page } = trigger.dataset;
+  if (mode) {
+    catalogMode = mode;
+    catalogPage = 0;
+    main.querySelectorAll('[data-catalog-mode]').forEach(chip => chip.setAttribute('aria-pressed', String(chip === trigger)));
+    refreshResults();
+  } else if (page !== undefined) {
+    catalogPage = Math.max(0, Number(page));
+    refreshResults();
+    focusMain('.result-count');
+    main.querySelector('#results')?.scrollIntoView({ block: 'start' });
+  } else if (language) {
     lang = language;
     localStorage.setItem('sezac-language', lang);
     render();
@@ -534,13 +505,12 @@ document.addEventListener('click', event => {
     renderHeader();
     header.querySelector('.mobile-toggle').focus();
   } else if (name === 'reset-filters') {
-    for (const select of main.querySelectorAll('[data-filter]')) {
-      filters[select.dataset.filter] = '';
-      select.value = '';
-    }
+    for (const key of Object.keys(filters)) delete filters[key];
     queries.universities = '';
-    main.querySelector('[data-query="universities"]').value = '';
-    refreshResults();
+    catalogMode = 'institutions';
+    catalogPage = 0;
+    render();
+    main.querySelector('[data-action="reset-filters"]').focus();
   } else if (name === 'quiz-back' || name === 'quiz-retry' || name === 'save-attempt') {
     const lesson = lessons.find(item => item.id === route.id);
     if (name === 'save-attempt') return void persistQuiz(lesson, getQuiz(lesson).result);
@@ -566,6 +536,12 @@ main.addEventListener('input', event => {
   const key = event.target.dataset.query;
   if (!key) return;
   queries[key] = event.target.value;
+  if (key === 'universities') {
+    catalogPage = 0;
+    catalogMode = 'programs';
+    main.querySelectorAll('[data-catalog-mode]').forEach(chip =>
+      chip.setAttribute('aria-pressed', String(chip.dataset.catalogMode === catalogMode)));
+  }
   refreshResults();
 });
 
@@ -573,7 +549,19 @@ main.addEventListener('change', event => {
   const { filter } = event.target.dataset;
   if (filter) {
     filters[filter] = event.target.value;
-    refreshResults();
+    if (filter === 'university' && faculties[filters.faculty]?.university !== filters.university) {
+      delete filters.faculty;
+    }
+    catalogMode = 'programs';
+    catalogPage = 0;
+    if (filter === 'university') {
+      render();
+      main.querySelector('[data-filter="university"]').focus();
+    } else {
+      main.querySelectorAll('[data-catalog-mode]').forEach(chip =>
+        chip.setAttribute('aria-pressed', String(chip.dataset.catalogMode === catalogMode)));
+      refreshResults();
+    }
   }
   if (event.target.name === 'answer') {
     const quiz = quizzes.get(route.id);
