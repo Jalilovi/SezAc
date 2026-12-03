@@ -1,0 +1,621 @@
+import { copy } from './i18n.js';
+import { lessons } from './lessons.js';
+import { checked, labels, universities, programs, words } from './catalog.js';
+import { icon } from './icons.js';
+import { includesQuery, parseRoute, programValue, score, searchPrograms, searchWords } from './model.js';
+import { accountConfigured, googleSignIn, openAccount, readStudent, recordAttempt, setBookmark, signOut } from './account.js';
+
+const main = document.querySelector('#main');
+const header = document.querySelector('#header');
+const footer = document.querySelector('#footer');
+const status = document.querySelector('#status');
+const sections = [
+  ['lessons', 'book', 'green', lessons.length, 'lessonCount'],
+  ['tests', 'test', 'gold', lessons.length, 'testCount'],
+  ['dictionary', 'translate', 'blue', words.length, 'wordCount'],
+  ['universities', 'campus', 'violet', programs.length, 'programCount']
+];
+const filterKeys = ['university', 'city', 'degree', 'field', 'language'];
+const filters = {};
+const queries = { lessons: '', tests: '', dictionary: '', universities: '' };
+const subjects = { lessons: '', tests: '' };
+const quizzes = new Map();
+let lang = localStorage.getItem('sezac-language') === 'ka' ? 'ka' : 'az';
+let direction = lang;
+let mobileOpen = false;
+let route = parseRoute(location.hash);
+let user = null;
+let student = { attempts: [], saved: new Set() };
+let authState = accountConfigured ? 'authLoading' : 'authUnconfigured';
+let dataState = '';
+let authBusy = false;
+let bookmarkBusy = false;
+let feedback = '';
+let requestNumber = 0;
+let returnAfterLogin = '';
+
+const t = key => copy[key][lang];
+const l = value => value[lang];
+const esc = value => String(value).replace(/[&<>"']/g, char => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+})[char]);
+const href = (page, id) => `#/${page === 'home' ? '' : page}${id ? '/' + id : ''}`;
+const count = (value, key) => `${value} ${t(key)}`;
+const label = (key, value) => l(key === 'university' ? universities[value].title : labels[value]);
+const date = value => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'Asia/Tbilisi' }).format(new Date(value));
+
+function link(page, key, classes = 'button', id) {
+  return `<a class="${classes}" href="${href(page, id)}">${t(key)}</a>`;
+}
+
+function action(name, key, classes = 'button', disabled = false) {
+  return `<button class="${classes}" type="button" data-action="${name}" ${disabled ? 'disabled' : ''}>${t(key)}</button>`;
+}
+
+function message(key, style = '') {
+  return key ? `<p class="notice ${style}" role="${style === 'error' ? 'alert' : 'status'}">${t(key)}</p>` : '';
+}
+
+function heading(title, description) {
+  return `<div class="page-heading"><h1>${title}</h1>${description ? `<p>${description}</p>` : ''}</div>`;
+}
+
+function empty(detail, title = 'noResults') {
+  return `<div class="empty"><strong>${t(title)}</strong><p>${t(detail)}</p></div>`;
+}
+
+function renderHeader() {
+  const sectionNames = ['home', ...sections.map(([name]) => name)];
+  const active = route.page === 'quiz' ? 'tests' : route.page;
+  header.innerHTML = `<div class="shell header-inner">
+    <a class="brand" href="#/" aria-label="SezAc — ${t('home')}"><img src="./assets/logo.svg" width="42" height="42" alt=""><span>SezAc<span>.</span></span></a>
+    <nav id="primary-nav" class="${mobileOpen ? 'expanded' : ''}" aria-label="${t('nav')}">
+      ${sectionNames.map(key => `<a href="${href(key)}" ${key === active ? 'aria-current="page"' : ''}>${t(key)}</a>`).join('')}
+    </nav>
+    <div class="header-actions">
+      <div class="language" role="group" aria-label="${t('language')}">${icon('globe', 17)}
+        <button type="button" data-language="az" aria-pressed="${lang === 'az'}" aria-label="Azərbaycanca" lang="az">AZ</button>
+        <button type="button" data-language="ka" aria-pressed="${lang === 'ka'}" aria-label="ქართული" lang="ka">KA</button>
+      </div>
+      <a class="account-link" href="#/panel" aria-current="${route.page === 'panel' ? 'page' : 'false'}" aria-label="${t(user ? 'panel' : 'signIn')}">
+        ${icon('user', 18)}<span>${t(user ? 'panel' : 'signIn')}</span>
+      </a>
+      <button type="button" class="mobile-toggle" data-action="menu" aria-label="${t('menu')}" aria-controls="primary-nav" aria-expanded="${mobileOpen}">${icon(mobileOpen ? 'cross' : 'menu', 23)}</button>
+    </div>
+  </div>`;
+}
+
+function home() {
+  return `<section class="hero">
+    <div class="hero-art" aria-hidden="true"></div>
+    <div class="hero-content">
+      <p class="hero-label">${t('heroLabel')}</p>
+      <h1>${t('heroFirst')}<br><span>${t('heroLast')}</span></h1>
+      <p class="hero-description">${t('description')}</p>
+      <div class="actions">${link('lessons', 'start', 'button hero-button')}${link('universities', 'discover', 'button hero-secondary')}</div>
+    </div>
+  </section>
+  <section class="resource-section">
+    <h2>${t('resources')}</h2>
+    <div class="resource-grid">${sections.map(([key, symbol, color, size, unit]) => `
+      <a class="resource-card" href="${href(key)}">
+        <span class="card-top"><span class="symbol ${color}">${icon(symbol, 25)}</span><span class="card-count">${count(size, unit)}</span></span>
+        <h3>${t(key)}</h3><p>${t(key + 'Blurb')}</p>
+      </a>`).join('')}</div>
+  </section>`;
+}
+
+function searchField(page, key) {
+  return `<label class="searchbox"><span class="visually-hidden">${t(key)}</span>${icon('search', 20)}
+    <input type="search" data-query="${page}" value="${esc(queries[page])}" placeholder="${t(key)}" autocomplete="off">
+  </label>`;
+}
+
+function lessonList(page) {
+  return `${heading(t(page), t(page + 'Blurb'))}
+    <div class="list-toolbar">${searchField(page, 'searchLessons')}
+      <div class="chips" role="group" aria-label="${t('topics')}">
+        ${['', 'math', 'physics', 'science'].map(subject => `<button type="button" data-subject="${subject}" aria-pressed="${subjects[page] === subject}">${t(subject || 'all')}</button>`).join('')}
+      </div>
+    </div>
+    <div id="results">${lessonResults(page)}</div>`;
+}
+
+function lessonResults(page) {
+  const matches = lessons.filter(lesson => (!subjects[page] || subjects[page] === lesson.subject) &&
+    includesQuery([l(lesson.title), l(lesson.summary), t(lesson.subject)], queries[page], lang));
+  if (!matches.length) return empty('tryFilters');
+  return `<div class="listing">${matches.map(lesson => `<article class="tile">
+      <div class="card-top"><span class="symbol ${lesson.color}">${icon(lesson.icon)}</span><span class="tag">${t(lesson.subject)}</span></div>
+      <h2>${l(lesson.title)}</h2><p>${l(lesson.summary)}</p>
+      <div class="tile-bottom"><span>${page === 'tests' ? count(lesson.questions.length, 'questions') : count(lesson.minutes, 'minutes')}</span>
+        ${link(page === 'tests' ? 'quiz' : 'lessons', page === 'tests' ? 'beginTest' : 'openLesson', 'text-link', lesson.id)}
+      </div>
+    </article>`).join('')}</div>`;
+}
+
+function lessonDetail(lesson) {
+  if (!lesson) return missingPage();
+  return `<article class="reading">
+    ${link('lessons', 'backLessons', 'back-link')}
+    <div class="meta"><span class="tag">${t(lesson.subject)}</span> ${icon('clock', 16)} ${count(lesson.minutes, 'minutes')}</div>
+    ${heading(l(lesson.title), l(lesson.summary))}
+    <div class="reading-body">
+      ${lesson.notes.map(note => `<p>${l(note)}</p>`).join('')}
+      <div class="worked"><h2>${t('example')}</h2><p>${l(lesson.example)}</p></div>
+      <h2>${t('remember')}</h2><p>${l(lesson.tip)}</p>
+      <div class="actions">${link('quiz', 'beginTest', 'button primary', lesson.id)}</div>
+    </div>
+  </article>`;
+}
+
+function getQuiz(lesson) {
+  if (!quizzes.has(lesson.id)) quizzes.set(lesson.id, { step: 0, answers: [], result: null, validation: false });
+  return quizzes.get(lesson.id);
+}
+
+function quizPage(lesson) {
+  if (!lesson) return missingPage();
+  const quiz = getQuiz(lesson);
+  const { step, answers, result, validation } = quiz;
+  const { questions } = lesson;
+  if (result) return quizResult(lesson, quiz);
+  const question = questions[step];
+  return `<section class="reading">
+    ${link('lessons', 'openLesson', 'back-link', lesson.id)}
+    ${heading(l(lesson.title))}
+    <form id="quiz-form" class="quiz-card">
+      <div class="quiz-progress"><span>${t('question')} ${step + 1} / ${questions.length}</span>
+        <progress aria-label="${t('progress')}" value="${step + 1}" max="${questions.length}"></progress></div>
+      <fieldset ${validation ? 'aria-describedby="quiz-validation"' : ''}>
+        <legend>${l(question.prompt)}</legend>
+        <div class="choices">${question.options.map((option, index) => `
+          <label class="choice"><input type="radio" name="answer" value="${index}" ${answers[step] === index ? 'checked' : ''}>
+            <span>${l(option)}</span></label>`).join('')}</div>
+      </fieldset>
+      ${validation ? `<p id="quiz-validation" class="notice error" role="alert">${t('choose')}</p>` : ''}
+      <div class="actions quiz-actions">
+        ${step ? action('quiz-back', 'previous') : ''}
+        <button class="button primary" type="submit">${t(step + 1 === questions.length ? 'finish' : 'next')}</button>
+      </div>
+    </form>
+  </section>`;
+}
+
+function quizResult(lesson, quiz) {
+  const { answers, result } = quiz;
+  const total = lesson.questions.length;
+  return `<section class="reading">
+    ${link('lessons', 'openLesson', 'back-link', lesson.id)}
+    ${heading(t('result'), l(lesson.title))}
+    <div class="score-card">
+      <div class="score-value">${result.score}<span> / ${total}</span></div>
+      <div class="score-info"><span>${result.score} ${t('correct')}</span><span>${total - result.score} ${t('incorrect')}</span></div>
+      <div class="actions">${action('quiz-retry', 'retry', 'button primary')}${link('tests', 'tests')}</div>
+      ${result.saving ? message('saving') : ''}
+      ${result.saved ? message('savedAttempt', 'success') : ''}
+      ${result.error && user?.id === result.owner ? message('dataError', 'error') + action('save-attempt', 'saveAttempt') : ''}
+    </div>
+    <h2 class="review-title">${t('review')}</h2>
+    <div class="review">${lesson.questions.map((question, index) => {
+      const correct = question.answer === answers[index];
+      return `<article class="answer-card"><span class="result-mark ${correct ? 'right' : 'wrong'}">${icon(correct ? 'check' : 'cross', 17)} ${t(correct ? 'correct' : 'incorrect')}</span>
+        <h3>${index + 1}. ${l(question.prompt)}</h3>
+        <p><strong>${t('yours')}</strong> · ${l(question.options[answers[index]])}</p>
+        ${correct ? '' : `<p><strong>${t('right')}</strong> · ${l(question.options[question.answer])}</p>`}
+        <p>${l(question.explanation)}</p>
+      </article>`;
+    }).join('')}</div>
+  </section>`;
+}
+
+function dictionary() {
+  return `${heading(t('dictionary'), t('dictionaryBlurb'))}
+    <div class="list-toolbar">${searchField('dictionary', 'searchWord')}
+      <div class="chips" role="group" aria-label="${t('direction')}">
+        <button type="button" data-direction="az" aria-pressed="${direction === 'az'}">${t('azKa')}</button>
+        <button type="button" data-direction="ka" aria-pressed="${direction === 'ka'}">${t('kaAz')}</button>
+      </div>
+    </div>
+    <div id="results">${dictionaryResults()}</div>`;
+}
+
+function dictionaryResults() {
+  const matches = searchWords(words, queries.dictionary, direction);
+  const order = direction === 'az' ? [0, 1] : [1, 0];
+  if (!matches.length) return empty('tryFilters');
+  return `<p class="result-count">${count(matches.length, 'wordCount')}</p><div class="listing">${matches.map(row => `
+    <article class="tile word">
+      <h2 lang="${direction}">${row[order[0]]}</h2>
+      <p class="translation" lang="${direction === 'az' ? 'ka' : 'az'}">${row[order[1]]}</p>
+      <div class="usage"><h3>${t('usage')}</h3>
+        ${order.map(index => `<p lang="${index === 0 ? 'az' : 'ka'}">${row[index + 2]}</p>`).join('')}
+      </div>
+    </article>`).join('')}</div>`;
+}
+
+function catalog() {
+  return `${heading(t('universities'), t('scope'))}
+    <div class="catalog-controls">${searchField('universities', 'searchPrograms')}
+      <fieldset class="filter-box"><legend>${t('filters')}</legend>
+        <div class="filter-grid">${filterKeys.map(key => `
+          <label><span>${t(key === 'language' ? 'instruction' : key)}</span>
+            <select data-filter="${key}"><option value="">${t('all')}</option>
+              ${[...new Set(programs.map(program => programValue(program, key)))].map(value =>
+                `<option value="${value}" ${filters[key] === value ? 'selected' : ''}>${label(key, value)}</option>`).join('')}
+            </select>
+          </label>`).join('')}</div>
+        ${action('reset-filters', 'reset', 'quiet-button')}
+      </fieldset>
+    </div>
+    <div id="results">${catalogResults()}</div>`;
+}
+
+function catalogResults() {
+  const matches = searchPrograms(programs, queries.universities, filters, lang);
+  if (!matches.length) return empty('tryFilters');
+  return `<p class="result-count">${count(matches.length, 'programCount')}</p><div class="listing">${matches.map(program => {
+    const university = universities[program.university];
+    return `<article class="tile program">
+      <div class="card-top"><span class="symbol violet">${icon('campus')}</span><span class="tag">${l(labels[program.degree])}</span></div>
+      <h2>${l(program.title)}</h2><p>${l(university.title)}</p>
+      <div class="program-meta">${l(labels[university.city])} · ${l(labels[program.language])}</div>
+      <div class="tile-bottom"><time datetime="${checked}">${date(checked)}</time>${link('universities', 'details', 'text-link', program.id)}</div>
+    </article>`;
+  }).join('')}</div>`;
+}
+
+function programDetail(program) {
+  if (!program) return missingPage();
+  const university = universities[program.university];
+  const saved = student.saved.has(program.id);
+  const facts = [
+    ['city', l(labels[university.city])], ['degree', l(labels[program.degree])],
+    ['field', l(labels[program.field])], ['instruction', l(labels[program.language])],
+    ['credits', program.ects + ' ECTS'], ['latest', `<time datetime="${checked}">${date(checked)}</time>`]
+  ];
+  const sourceLink = (url, key) => `<a class="text-link" href="${url}" target="_blank" rel="noopener noreferrer">${t(key)}</a>`;
+  return `<article class="reading">
+    ${link('universities', 'backPrograms', 'back-link')}
+    <div class="meta"><span class="symbol violet">${icon('campus')}</span></div>
+    ${heading(l(program.title), l(university.title))}
+    <div class="reading-body">
+      <p class="official"><strong>${t('official')}</strong><br><span lang="en">${program.official} · ${university.official}</span></p>
+      <dl class="facts">${facts.map(([key, value]) => `<div><dt>${t(key)}</dt><dd>${value}</dd></div>`).join('')}</dl>
+      <h2>${t('fees')}</h2><p>${program.fee ? `<strong>${program.fee}</strong> · ${l(program.feeNote)}` : t('unknown')}</p>
+      ${program.feeSource ? `<p>${sourceLink(program.feeSource, 'fees')}</p>` : ''}
+      <h2>${t('requirements')}</h2><p>${program.requirements ? l(program.requirements) : t('unknown')}</p>
+      <h2>${t('deadline')}</h2><p>${program.deadline ? l(program.deadline) : t('unknown')}</p>
+      <div class="actions compact">${sourceLink(program.source, 'source')}${program.admission ? sourceLink(program.admission, 'admission') : ''}</div>
+      <div class="actions">
+        ${user ? `<button class="button primary" type="button" data-action="bookmark" ${bookmarkBusy || dataState === 'dataLoading' ? 'disabled' : ''}>
+          ${icon('bookmark', 19)}${t(bookmarkBusy ? 'saving' : saved ? 'unsave' : 'save')}</button>` : action('bookmark-sign-in', 'save', 'button primary')}
+      </div>
+      ${message(feedback, feedback === 'dataError' ? 'error' : 'success')}
+      ${!user && authState === 'authError' ? message('authError', 'error') : ''}
+    </div>
+  </article>`;
+}
+
+function panel() {
+  const title = heading(t('panel'), t('accountPitch'));
+  if (!user) return `${title}<div class="reading-body account-card">
+    <span class="symbol green">${icon('user', 25)}</span><h2>${t('signIn')}</h2>
+    ${message(authState, authState === 'authError' ? 'error' : '')}
+    ${authState === 'authUnconfigured' ? link('lessons', 'lessons') :
+      action('sign-in', 'google', 'button primary', authBusy || authState === 'authLoading')}
+  </div>`;
+  const attempts = student.attempts;
+  const completed = new Set(attempts.map(attempt => attempt.lesson_id));
+  const saved = programs.filter(program => student.saved.has(program.id));
+  return `${title}
+    <div class="panel-bar"><p>${esc(user.email || '')}</p>${action('sign-out', 'signOut', 'button', authBusy)}</div>
+    ${message(feedback, feedback === 'authError' ? 'error' : 'success')}
+    ${message(dataState, dataState === 'dataError' ? 'error' : '')}
+    ${dataState === 'dataError' ? action('reload-data', 'tryAgain') : ''}
+    ${dataState ? '' : `<div class="panel-grid">
+      <section class="reading-body"><h2>${t('progress')}</h2><p>${t('completed')} · ${lessons.filter(lesson => completed.has(lesson.id)).length} / ${lessons.length}</p>
+        <progress aria-label="${t('completed')}" value="${lessons.filter(lesson => completed.has(lesson.id)).length}" max="${lessons.length}"></progress>
+        <h2>${t('history')}</h2>
+        ${attempts.length ? `<ul class="panel-list">${attempts.map(attempt => {
+          const lesson = lessons.find(item => item.id === attempt.lesson_id);
+          return `<li><span>${lesson ? `<a class="text-link" href="${href('lessons', lesson.id)}">${l(lesson.title)}</a>` : t('missingPage')}
+            <small><time datetime="${esc(attempt.created_at)}">${date(attempt.created_at)}</time></small></span>
+            <strong>${esc(attempt.score)} / ${esc(attempt.total)}</strong></li>`;
+        }).join('')}</ul>` : `<p>${t('noHistory')}</p>`}
+      </section>
+      <section class="reading-body"><h2>${t('savedPrograms')}</h2>
+        ${saved.length ? `<ul class="panel-list">${saved.map(program => `<li><a class="text-link" href="${href('universities', program.id)}">${l(program.title)}</a></li>`).join('')}</ul>` :
+          `<p>${t('noSaved')}</p>${link('universities', 'discover')}`}
+      </section>
+    </div>`}`;
+}
+
+function missingPage() {
+  return `${heading(t('missingPage'))}${link('home', 'home', 'button primary')}`;
+}
+
+function pageContent() {
+  const lesson = lessons.find(item => item.id === route.id);
+  switch (route.page) {
+    case 'home': return home();
+    case 'lessons': return route.id ? lessonDetail(lesson) : lessonList('lessons');
+    case 'tests': return lessonList('tests');
+    case 'quiz': return quizPage(lesson);
+    case 'dictionary': return dictionary();
+    case 'universities': return route.id ? programDetail(programs.find(item => item.id === route.id)) : catalog();
+    case 'panel': return panel();
+    default: return missingPage();
+  }
+}
+
+function render() {
+  document.documentElement.lang = lang;
+  document.querySelector('.skip').textContent = t('skip');
+  document.querySelector('meta[name="description"]').content = t('description');
+  renderHeader();
+  main.innerHTML = `<div class="page-enter">${pageContent()}</div>`;
+  document.title = route.page === 'home' ? 'SezAc · Sezar Academia' : `${main.querySelector('h1').textContent} · SezAc`;
+  footer.innerHTML = `<div class="shell footer-inner"><a class="brand footer-brand" href="#/" aria-label="SezAc — ${t('home')}">
+    <img src="./assets/logo.svg" width="31" height="31" alt=""><span>SezAc<span>.</span></span></a><span>${t('about')}</span></div>`;
+}
+
+function announce(value) {
+  status.textContent = value;
+}
+
+function focusMain(target = 'main') {
+  const element = target === 'main' ? main : main.querySelector(target);
+  if (!element) return;
+  element.setAttribute('tabindex', '-1');
+  element.focus({ preventScroll: true });
+}
+
+function refreshResults() {
+  const results = main.querySelector('#results');
+  if (!results) return;
+  const content = route.page === 'dictionary' ? dictionaryResults() :
+    route.page === 'universities' ? catalogResults() : lessonResults(route.page);
+  results.innerHTML = content;
+  announce(results.querySelector('.result-count, .empty strong')?.textContent ||
+    count(results.querySelectorAll('.tile').length, route.page === 'tests' ? 'testCount' : 'lessonCount'));
+}
+
+function routeChanged() {
+  route = parseRoute(location.hash);
+  if (route.page !== 'panel') returnAfterLogin = '';
+  mobileOpen = false;
+  feedback = '';
+  render();
+  window.scrollTo(0, 0);
+  focusMain();
+}
+
+function reRenderAccountPage() {
+  if (route.page === 'panel' || route.page === 'quiz' || (route.page === 'universities' && route.id)) render();
+  else renderHeader();
+}
+
+async function loadStudent() {
+  if (!user) return;
+  const request = ++requestNumber;
+  dataState = 'dataLoading';
+  reRenderAccountPage();
+  try {
+    const data = await readStudent(user.id);
+    if (request !== requestNumber) return;
+    student = data;
+    dataState = '';
+  } catch {
+    if (request !== requestNumber) return;
+    dataState = 'dataError';
+  }
+  reRenderAccountPage();
+}
+
+function setUser(next) {
+  if (user?.id === next?.id) return;
+  requestNumber++;
+  student = { attempts: [], saved: new Set() };
+  dataState = '';
+  user = next;
+  reRenderAccountPage();
+  if (user) void loadStudent();
+}
+
+async function initAuth() {
+  try {
+    const next = await openAccount(sessionUser => setTimeout(() => setUser(sessionUser), 0));
+    authState = '';
+    setUser(next);
+  } catch {
+    authState = 'authError';
+  }
+  if (parseRoute(location.hash).page !== route.page || parseRoute(location.hash).id !== route.id) routeChanged();
+  else reRenderAccountPage();
+}
+
+async function persistQuiz(lesson, result) {
+  if (!user || user.id !== result.owner || result.saving || result.saved) return;
+  result.saving = true;
+  result.error = false;
+  const onResult = () => route.page === 'quiz' && route.id === lesson.id && getQuiz(lesson).result === result;
+  if (onResult()) render();
+  try {
+    await recordAttempt(user.id, lesson, result);
+    result.saved = true;
+    void loadStudent();
+  } catch {
+    result.error = true;
+  } finally {
+    result.saving = false;
+    if (onResult()) render();
+  }
+}
+
+async function sessionAction(name) {
+  if (authBusy) return;
+  authBusy = true;
+  render();
+  try {
+    if (name === 'sign-in') {
+      if (authState === 'authError') await initAuth();
+      if (authState) throw new Error('Auth unavailable');
+      await googleSignIn(returnAfterLogin);
+    } else {
+      await signOut();
+      setUser(null);
+      feedback = 'signedOut';
+    }
+  } catch {
+    if (name === 'sign-in') authState = 'authError';
+    else feedback = 'authError';
+  } finally {
+    authBusy = false;
+    reRenderAccountPage();
+  }
+}
+
+async function bookmark() {
+  const id = route.id;
+  if (!user || bookmarkBusy) return;
+  const owner = user.id;
+  const save = !student.saved.has(id);
+  bookmarkBusy = true;
+  feedback = '';
+  render();
+  try {
+    await setBookmark(owner, id, save);
+    if (user?.id !== owner) return;
+    if (save) student.saved.add(id);
+    else student.saved.delete(id);
+    if (route.id === id) feedback = save ? 'saved' : 'removed';
+    else if (route.page === 'panel') void loadStudent();
+  } catch {
+    if (route.id === id && user?.id === owner) feedback = 'dataError';
+  } finally {
+    bookmarkBusy = false;
+    if (route.page === 'panel' || route.id === id) render();
+  }
+}
+
+document.addEventListener('click', event => {
+  const trigger = event.target.closest('button, a');
+  if (!trigger) return;
+  if (trigger.matches('.skip')) {
+    event.preventDefault();
+    focusMain();
+    return;
+  }
+  if (trigger.matches('a') && trigger.getAttribute('href') === location.hash && mobileOpen) {
+    mobileOpen = false;
+    renderHeader();
+    focusMain();
+  }
+  const { language, subject, direction: selectedDirection, action: name } = trigger.dataset;
+  if (language) {
+    lang = language;
+    localStorage.setItem('sezac-language', lang);
+    render();
+    header.querySelector(`[data-language="${lang}"]`).focus();
+  } else if (subject !== undefined) {
+    subjects[route.page] = subject;
+    for (const chip of main.querySelectorAll('[data-subject]')) chip.setAttribute('aria-pressed', String(chip === trigger));
+    refreshResults();
+  } else if (selectedDirection) {
+    if (selectedDirection === direction) return;
+    direction = selectedDirection;
+    queries.dictionary = '';
+    main.querySelector('[data-query="dictionary"]').value = '';
+    for (const chip of main.querySelectorAll('[data-direction]')) chip.setAttribute('aria-pressed', String(chip === trigger));
+    refreshResults();
+  } else if (name === 'menu') {
+    mobileOpen = !mobileOpen;
+    renderHeader();
+    header.querySelector('.mobile-toggle').focus();
+  } else if (name === 'reset-filters') {
+    for (const select of main.querySelectorAll('[data-filter]')) {
+      filters[select.dataset.filter] = '';
+      select.value = '';
+    }
+    queries.universities = '';
+    main.querySelector('[data-query="universities"]').value = '';
+    refreshResults();
+  } else if (name === 'quiz-back' || name === 'quiz-retry' || name === 'save-attempt') {
+    const lesson = lessons.find(item => item.id === route.id);
+    if (name === 'save-attempt') return void persistQuiz(lesson, getQuiz(lesson).result);
+    if (name === 'quiz-retry') quizzes.delete(lesson.id);
+    else {
+      const quiz = getQuiz(lesson);
+      quiz.step--;
+      quiz.validation = false;
+    }
+    render();
+    focusMain('legend');
+    window.scrollTo(0, 0);
+  } else if (name === 'sign-in' || name === 'sign-out') void sessionAction(name);
+  else if (name === 'reload-data') void loadStudent();
+  else if (name === 'bookmark') void bookmark();
+  else if (name === 'bookmark-sign-in') {
+    returnAfterLogin = location.hash;
+    location.hash = '#/panel';
+  }
+});
+
+main.addEventListener('input', event => {
+  const key = event.target.dataset.query;
+  if (!key) return;
+  queries[key] = event.target.value;
+  refreshResults();
+});
+
+main.addEventListener('change', event => {
+  const { filter } = event.target.dataset;
+  if (filter) {
+    filters[filter] = event.target.value;
+    refreshResults();
+  }
+  if (event.target.name === 'answer') {
+    const quiz = quizzes.get(route.id);
+    quiz.answers[quiz.step] = Number(event.target.value);
+    quiz.validation = false;
+    main.querySelector('#quiz-validation')?.remove();
+    main.querySelector('fieldset').removeAttribute('aria-describedby');
+  }
+});
+
+main.addEventListener('submit', event => {
+  if (event.target.id !== 'quiz-form') return;
+  event.preventDefault();
+  const lesson = lessons.find(item => item.id === route.id);
+  const quiz = getQuiz(lesson);
+  if (quiz.answers[quiz.step] === undefined) {
+    quiz.validation = true;
+    render();
+    focusMain('legend');
+    return;
+  }
+  if (quiz.step + 1 < lesson.questions.length) {
+    quiz.step++;
+    render();
+    focusMain('legend');
+  } else {
+    quiz.result = { id: crypto.randomUUID(), score: score(lesson.questions, quiz.answers), owner: user?.id };
+    render();
+    void persistQuiz(lesson, quiz.result);
+    window.scrollTo(0, 0);
+    focusMain('h1');
+  }
+});
+
+window.addEventListener('hashchange', routeChanged);
+window.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && mobileOpen) {
+    mobileOpen = false;
+    renderHeader();
+    header.querySelector('.mobile-toggle').focus();
+  }
+});
+
+render();
+if (accountConfigured) void initAuth();
