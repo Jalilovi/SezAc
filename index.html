@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="az">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>SezAc · Sezar Academia</title>
+    <script>
+      const app = new URL('./public/', window.location.href);
+      app.search = window.location.search;
+      app.hash = window.location.hash;
+      window.location.replace(app.href);
+    </script>
+  </head>
+  <body>
+    <p><a href="./public/">SezAc</a></p>
+  </body>
+</html>
