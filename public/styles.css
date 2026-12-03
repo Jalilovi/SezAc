@@ -166,6 +166,21 @@ progress::-moz-progress-bar { background: #3e7759; border-radius: 999px; }
 .catalog-overview strong { color: var(--forest); }
 .searchbox.catalog-search { width: min(100%, 580px); }
 .catalog-mode { margin-bottom: .85rem; }
+.catalog-chooser { border: 1px solid var(--border); background: var(--surface); border-radius: var(--radius); padding: 1rem; }
+.catalog-picks.filter-grid { margin-top: .85rem; grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 780px; }
+.catalog-advanced { margin-top: .9rem; }
+.catalog-advanced summary { cursor: pointer; color: var(--forest); font-weight: 650; margin-bottom: .5rem; }
+.catalog-advanced .filter-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); max-width: 780px; }
+.faculty-pills { display: flex; flex-wrap: wrap; gap: .55rem; margin:.6rem 0; }
+.faculty-pills .button { text-align: start; }
+.learning-filters { margin-bottom: 1rem; }
+.syllabus-list { max-width: 920px; display: grid; gap: .6rem; }
+.syllabus-list summary { cursor: pointer; font-weight: 650; color: var(--forest); }
+.syllabus-list summary .tag { margin-inline-start: .5rem; }
+.syllabus-list li + li { margin-top: .25rem; }
+@media (max-width: 555px) {
+  .catalog-picks.filter-grid { grid-template-columns: minmax(0, 1fr); }
+}
 .catalog-code, .catalog-source { font-size: .89rem; color: var(--muted); }
 .catalog-source { margin-block: .6rem; overflow-wrap: anywhere; }
 .catalog-pagination { margin-top: 1rem; }

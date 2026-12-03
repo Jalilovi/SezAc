@@ -1,6 +1,7 @@
 import { copy } from './i18n.js';
-import { lessons } from './lessons.js';
+import { lessons, reviews } from './lessons.js';
 import { faculties, universities, programs, words } from './catalog.js';
+import { syllabus } from './syllabus-data.js';
 import { universityViews } from './university-view.js';
 import { icon } from './icons.js';
 import { includesQuery, parseRoute, score, searchWords } from './model.js';
@@ -10,9 +11,11 @@ const main = document.querySelector('#main');
 const header = document.querySelector('#header');
 const footer = document.querySelector('#footer');
 const status = document.querySelector('#status');
+const allTests = [...reviews, ...lessons];
+const subjectsAvailable = [...new Set(lessons.map(lesson => lesson.subject))];
 const sections = [
   ['lessons', 'book', 'green', lessons.length, 'lessonCount'],
-  ['tests', 'test', 'gold', lessons.length, 'testCount'],
+  ['tests', 'test', 'gold', allTests.length, 'testCount'],
   ['dictionary', 'translate', 'blue', words.length, 'wordCount'],
   ['universities', 'campus', 'violet', programs.length, 'programCount']
 ];
@@ -20,7 +23,7 @@ const filters = {};
 let catalogMode = 'institutions';
 let catalogPage = 0;
 const queries = { lessons: '', tests: '', dictionary: '', universities: '' };
-const subjects = { lessons: '', tests: '' };
+const subjects = { lessons: '', tests: '', dictionary: '' };
 const quizzes = new Map();
 let lang = localStorage.getItem('sezac-language') === 'ka' ? 'ka' : 'az';
 let direction = lang;
@@ -43,6 +46,9 @@ const esc = value => String(value).replace(/[&<>"']/g, char => ({
 })[char]);
 const href = (page, id) => `#/${page === 'home' ? '' : page}${id ? '/' + id : ''}`;
 const count = (value, key) => `${value} ${t(key)}`;
+const chapterTitle = item => item.topics ? t(item.subject) + ' · ' + t('reviewQuiz') : l(item.title);
+const chapterSummary = item => item.topics ? t('reviewQuizBlurb') : l(item.summary);
+const quizBackLink = item => item.topics ? link('tests', 'backTests', 'back-link') : link('lessons', 'openLesson', 'back-link', item.id);
 const date = value => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'Asia/Tbilisi' }).format(new Date(value));
 
 function link(page, key, classes = 'button', id) {
@@ -115,24 +121,38 @@ function searchField(page, key) {
 function lessonList(page) {
   return `${heading(t(page), t(page + 'Blurb'))}
     <div class="list-toolbar">${searchField(page, 'searchLessons')}
-      <div class="chips" role="group" aria-label="${t('topics')}">
-        ${['', 'math', 'physics', 'science'].map(subject => `<button type="button" data-subject="${subject}" aria-pressed="${subjects[page] === subject}">${t(subject || 'all')}</button>`).join('')}
-      </div>
+      ${link('syllabus', 'studyGuide', 'button')}
+    </div>
+    <div class="chips learning-filters" role="group" aria-label="${t('topics')}">
+      ${['', ...subjectsAvailable].map(subject => `<button type="button" data-subject="${subject}" aria-pressed="${subjects[page] === subject}">${t(subject || 'all')}</button>`).join('')}
     </div>
     <div id="results">${lessonResults(page)}</div>`;
 }
 
 function lessonResults(page) {
-  const matches = lessons.filter(lesson => (!subjects[page] || subjects[page] === lesson.subject) &&
-    includesQuery([l(lesson.title), l(lesson.summary), t(lesson.subject)], queries[page], lang));
+  const entries = page === 'tests' ? allTests : lessons;
+  const matches = entries.filter(item => (!subjects[page] || subjects[page] === item.subject) &&
+    includesQuery([chapterTitle(item), chapterSummary(item), t(item.subject), ...(item.topics || []).map(l)], queries[page], lang));
   if (!matches.length) return empty('tryFilters');
-  return `<div class="listing">${matches.map(lesson => `<article class="tile">
-      <div class="card-top"><span class="symbol ${lesson.color}">${icon(lesson.icon)}</span><span class="tag">${t(lesson.subject)}</span></div>
-      <h2>${l(lesson.title)}</h2><p>${l(lesson.summary)}</p>
-      <div class="tile-bottom"><span>${page === 'tests' ? count(lesson.questions.length, 'questions') : count(lesson.minutes, 'minutes')}</span>
-        ${link(page === 'tests' ? 'quiz' : 'lessons', page === 'tests' ? 'beginTest' : 'openLesson', 'text-link', lesson.id)}
+  return `<p class="result-count">${count(matches.length, page === 'tests' ? 'testCount' : 'lessonCount')}</p>
+    <div class="listing">${matches.map(item => `<article class="tile">
+      <div class="card-top"><span class="symbol ${item.color}">${icon(item.icon)}</span><span class="tag">${t(item.subject)}</span></div>
+      <h2>${chapterTitle(item)}</h2><p>${chapterSummary(item)}</p>
+      <div class="tile-bottom"><span>${page === 'tests' ? count(item.questions.length, 'questions') : count(item.minutes, 'minutes')}</span>
+        ${link(page === 'tests' ? 'quiz' : 'lessons', page === 'tests' ? 'beginTest' : 'openLesson', 'text-link', item.id)}
       </div>
     </article>`).join('')}</div>`;
+}
+
+function studyGuidePage() {
+  return `${link('lessons', 'backLessons', 'back-link')}
+    ${heading(t('studyGuide'), t('studyGuideIntro'))}
+    <div class="syllabus-list">${syllabus.map(group => `<details class="reading-body">
+      <summary>${esc(l(group.name))} <span class="tag">${group.topics.length} ${t('topics')}</span></summary>
+      ${group.preparation ? `<p>${t('prepTrack')}</p>` : ''}
+      <ul>${group.topics.map(topic => `<li>${esc(topic[lang === 'az' ? 0 : 1])}</li>`).join('')}</ul>
+      <div class="actions">${group.sources.map((url, index) => `<a class="text-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${t('studyGuideSource')}${group.sources.length > 1 ? ' ' + (index + 1) : ''}</a>`).join('')}</div>
+    </details>`).join('')}</div>`;
 }
 
 function lessonDetail(lesson) {
@@ -142,9 +162,9 @@ function lessonDetail(lesson) {
     <div class="meta"><span class="tag">${t(lesson.subject)}</span> ${icon('clock', 16)} ${count(lesson.minutes, 'minutes')}</div>
     ${heading(l(lesson.title), l(lesson.summary))}
     <div class="reading-body">
-      ${lesson.notes.map(note => `<p>${l(note)}</p>`).join('')}
-      <div class="worked"><h2>${t('example')}</h2><p>${l(lesson.example)}</p></div>
-      <h2>${t('remember')}</h2><p>${l(lesson.tip)}</p>
+      ${lesson.notes.map(note => `<p>${esc(l(note))}</p>`).join('')}
+      <div class="worked"><h2>${t('example')}</h2><p>${esc(l(lesson.example))}</p></div>
+      <h2>${t('remember')}</h2><p>${esc(l(lesson.tip))}</p>
       <div class="actions">${link('quiz', 'beginTest', 'button primary', lesson.id)}</div>
     </div>
   </article>`;
@@ -163,16 +183,16 @@ function quizPage(lesson) {
   if (result) return quizResult(lesson, quiz);
   const question = questions[step];
   return `<section class="reading">
-    ${link('lessons', 'openLesson', 'back-link', lesson.id)}
-    ${heading(l(lesson.title))}
+    ${quizBackLink(lesson)}
+    ${heading(chapterTitle(lesson))}
     <form id="quiz-form" class="quiz-card">
       <div class="quiz-progress"><span>${t('question')} ${step + 1} / ${questions.length}</span>
         <progress aria-label="${t('progress')}" value="${step + 1}" max="${questions.length}"></progress></div>
       <fieldset ${validation ? 'aria-describedby="quiz-validation"' : ''}>
-        <legend>${l(question.prompt)}</legend>
+        <legend>${esc(l(question.prompt))}</legend>
         <div class="choices">${question.options.map((option, index) => `
           <label class="choice"><input type="radio" name="answer" value="${index}" ${answers[step] === index ? 'checked' : ''}>
-            <span>${l(option)}</span></label>`).join('')}</div>
+            <span>${esc(l(option))}</span></label>`).join('')}</div>
       </fieldset>
       ${validation ? `<p id="quiz-validation" class="notice error" role="alert">${t('choose')}</p>` : ''}
       <div class="actions quiz-actions">
@@ -187,8 +207,8 @@ function quizResult(lesson, quiz) {
   const { answers, result } = quiz;
   const total = lesson.questions.length;
   return `<section class="reading">
-    ${link('lessons', 'openLesson', 'back-link', lesson.id)}
-    ${heading(t('result'), l(lesson.title))}
+    ${quizBackLink(lesson)}
+    ${heading(t('result'), chapterTitle(lesson))}
     <div class="score-card">
       <div class="score-value">${result.score}<span> / ${total}</span></div>
       <div class="score-info"><span>${result.score} ${t('correct')}</span><span>${total - result.score} ${t('incorrect')}</span></div>
@@ -201,10 +221,10 @@ function quizResult(lesson, quiz) {
     <div class="review">${lesson.questions.map((question, index) => {
       const correct = question.answer === answers[index];
       return `<article class="answer-card"><span class="result-mark ${correct ? 'right' : 'wrong'}">${icon(correct ? 'check' : 'cross', 17)} ${t(correct ? 'correct' : 'incorrect')}</span>
-        <h3>${index + 1}. ${l(question.prompt)}</h3>
-        <p><strong>${t('yours')}</strong> · ${l(question.options[answers[index]])}</p>
-        ${correct ? '' : `<p><strong>${t('right')}</strong> · ${l(question.options[question.answer])}</p>`}
-        <p>${l(question.explanation)}</p>
+        <h3>${index + 1}. ${esc(l(question.prompt))}</h3>
+        <p><strong>${t('yours')}</strong> · ${esc(l(question.options[answers[index]]))}</p>
+        ${correct ? '' : `<p><strong>${t('right')}</strong> · ${esc(l(question.options[question.answer]))}</p>`}
+        <p>${esc(l(question.explanation))}</p>
       </article>`;
     }).join('')}</div>
   </section>`;
@@ -218,11 +238,15 @@ function dictionary() {
         <button type="button" data-direction="ka" aria-pressed="${direction === 'ka'}">${t('kaAz')}</button>
       </div>
     </div>
+    <div class="chips learning-filters" role="group" aria-label="${t('topics')}">
+      ${['', 'school', 'math', 'science', 'humanities'].map(subject => `<button type="button" data-subject="${subject}" aria-pressed="${subjects.dictionary === subject}">${t(subject || 'all')}</button>`).join('')}
+    </div>
     <div id="results">${dictionaryResults()}</div>`;
 }
 
 function dictionaryResults() {
-  const matches = searchWords(words, queries.dictionary, direction);
+  const matches = searchWords(words, queries.dictionary, direction)
+    .filter(row => !subjects.dictionary || (row[4] || 'school') === subjects.dictionary);
   const order = direction === 'az' ? [0, 1] : [1, 0];
   if (!matches.length) return empty('tryFilters');
   return `<p class="result-count">${count(matches.length, 'wordCount')}</p><div class="listing">${matches.map(row => `
@@ -274,8 +298,8 @@ function panel() {
         <progress aria-label="${t('completed')}" value="${lessons.filter(lesson => completed.has(lesson.id)).length}" max="${lessons.length}"></progress>
         <h2>${t('history')}</h2>
         ${attempts.length ? `<ul class="panel-list">${attempts.map(attempt => {
-          const lesson = lessons.find(item => item.id === attempt.lesson_id);
-          return `<li><span>${lesson ? `<a class="text-link" href="${href('lessons', lesson.id)}">${l(lesson.title)}</a>` : t('missingPage')}
+          const lesson = allTests.find(item => item.id === attempt.lesson_id);
+          return `<li><span>${lesson ? `<a class="text-link" href="${href(lesson.topics ? 'quiz' : 'lessons', lesson.id)}">${chapterTitle(lesson)}</a>` : t('missingPage')}
             <small><time datetime="${esc(attempt.created_at)}">${date(attempt.created_at)}</time></small></span>
             <strong>${esc(attempt.score)} / ${esc(attempt.total)}</strong></li>`;
         }).join('')}</ul>` : `<p>${t('noHistory')}</p>`}
@@ -292,16 +316,18 @@ function missingPage() {
 }
 
 function pageContent() {
-  const lesson = lessons.find(item => item.id === route.id);
+  const lesson = (route.page === 'quiz' ? allTests : lessons).find(item => item.id === route.id);
   switch (route.page) {
     case 'home': return home();
     case 'lessons': return route.id ? lessonDetail(lesson) : lessonList('lessons');
     case 'tests': return lessonList('tests');
     case 'quiz': return quizPage(lesson);
     case 'dictionary': return dictionary();
+    case 'syllabus': return studyGuidePage();
     case 'universities': {
       if (!route.id) return views().list();
       if (universities[route.id]) return views().institution(route.id);
+      if (faculties[route.id]) return views().faculty(route.id);
       const program = programs.find(item => item.id === route.id);
       return program ? programPage(program) : missingPage();
     }
@@ -473,12 +499,19 @@ document.addEventListener('click', event => {
     renderHeader();
     focusMain();
   }
-  const { language, subject, direction: selectedDirection, action: name, catalogMode: mode, catalogPage: page } = trigger.dataset;
-  if (mode) {
+  const { language, subject, direction: selectedDirection, action: name, catalogMode: mode, catalogPage: page, catalogUniversity } = trigger.dataset;
+  if (catalogUniversity) {
+    for (const key of Object.keys(filters)) delete filters[key];
+    filters.university = catalogUniversity;
+    queries.universities = '';
+    catalogMode = 'programs';
+    catalogPage = 0;
+    location.hash = '#/universities';
+  } else if (mode) {
     catalogMode = mode;
     catalogPage = 0;
-    main.querySelectorAll('[data-catalog-mode]').forEach(chip => chip.setAttribute('aria-pressed', String(chip === trigger)));
-    refreshResults();
+    render();
+    main.querySelector(`[data-catalog-mode="${mode}"]`).focus();
   } else if (page !== undefined) {
     catalogPage = Math.max(0, Number(page));
     refreshResults();
@@ -507,12 +540,11 @@ document.addEventListener('click', event => {
   } else if (name === 'reset-filters') {
     for (const key of Object.keys(filters)) delete filters[key];
     queries.universities = '';
-    catalogMode = 'institutions';
     catalogPage = 0;
     render();
-    main.querySelector('[data-action="reset-filters"]').focus();
+    main.querySelector('[data-query="universities"]').focus();
   } else if (name === 'quiz-back' || name === 'quiz-retry' || name === 'save-attempt') {
-    const lesson = lessons.find(item => item.id === route.id);
+    const lesson = (route.page === 'quiz' ? allTests : lessons).find(item => item.id === route.id);
     if (name === 'save-attempt') return void persistQuiz(lesson, getQuiz(lesson).result);
     if (name === 'quiz-retry') quizzes.delete(lesson.id);
     else {
@@ -538,9 +570,6 @@ main.addEventListener('input', event => {
   queries[key] = event.target.value;
   if (key === 'universities') {
     catalogPage = 0;
-    catalogMode = 'programs';
-    main.querySelectorAll('[data-catalog-mode]').forEach(chip =>
-      chip.setAttribute('aria-pressed', String(chip.dataset.catalogMode === catalogMode)));
   }
   refreshResults();
 });
@@ -552,14 +581,11 @@ main.addEventListener('change', event => {
     if (filter === 'university' && faculties[filters.faculty]?.university !== filters.university) {
       delete filters.faculty;
     }
-    catalogMode = 'programs';
     catalogPage = 0;
     if (filter === 'university') {
       render();
       main.querySelector('[data-filter="university"]').focus();
     } else {
-      main.querySelectorAll('[data-catalog-mode]').forEach(chip =>
-        chip.setAttribute('aria-pressed', String(chip.dataset.catalogMode === catalogMode)));
       refreshResults();
     }
   }
@@ -575,7 +601,7 @@ main.addEventListener('change', event => {
 main.addEventListener('submit', event => {
   if (event.target.id !== 'quiz-form') return;
   event.preventDefault();
-  const lesson = lessons.find(item => item.id === route.id);
+  const lesson = (route.page === 'quiz' ? allTests : lessons).find(item => item.id === route.id);
   const quiz = getQuiz(lesson);
   if (quiz.answers[quiz.step] === undefined) {
     quiz.validation = true;

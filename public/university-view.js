@@ -1,9 +1,21 @@
 import { checked, faculties, labels, mainGuide, programs, secondaryGuide, universities } from './catalog.js';
 import { copy, pair } from './i18n.js';
 import { icon } from './icons.js';
-import { searchPrograms, searchUniversity } from './model.js';
+import { includesQuery, searchPrograms, searchUniversity } from './model.js';
 
 const catalogText = {
+  findUniversity: pair('Universitet adı və ya şəhər', 'უნივერსიტეტის სახელი ან ქალაქი'),
+  findFaculty: pair('Fakültə, məktəb və ya universitet adı', 'ფაკულტეტის, სკოლის ან უნივერსიტეტის სახელი'),
+  findProgram: pair('Proqram adı və ya NAEC kodu', 'პროგრამის სახელი ან NAEC-ის კოდი'),
+  pickUniversity: pair('Universitet seç', 'აირჩიე უნივერსიტეტი'),
+  pickFaculty: pair('Fakültə və ya məktəb seç', 'აირჩიე ფაკულტეტი ან სკოლა'),
+  facultyTab: pair('Fakültələr', 'ფაკულტეტები'),
+  openUnit: pair('Fakültəyə bax', 'ფაკულტეტის ნახვა'),
+  allUnits: pair('Bütün fakültələr', 'ყველა ფაკულტეტი'),
+  unitPrograms: pair('Fakültənin proqramları', 'ფაკულტეტის პროგრამები'),
+  unitCoverage: pair('Bu bölməyə aid proqramlar hələ təsdiqlənməyib. Universitetin bütün məlum proqramlarına baxa bilərsən.', 'ამ ერთეულთან პროგრამების კავშირი ჯერ არ დადასტურებულა. შეგიძლია უნივერსიტეტის ყველა ცნობილ პროგრამას გაეცნო.'),
+  advanced: pair('Şəhər, pillə və tədris dili', 'ქალაქი, საფეხური და სწავლების ენა'),
+  noUnits: pair('Bu universitetin fakültə siyahısı hələ təsdiqlənməyib.', 'ამ უნივერსიტეტის ფაკულტეტების სია ჯერ არ დადასტურებულა.'),
   summary: pair('Gürcüstanda diplom verən proqramları universitet, fakültə və tədris dilinə görə araşdır. Milli qəbul göstəriciləri 2026-cı ilin tamamlanmış dövrünə aiddir.',
     'მოძებნე საქართველოს სადიპლომო პროგრამები უნივერსიტეტის, ფაკულტეტისა და სწავლების ენის მიხედვით. ეროვნული მიღების მონაცემები 2026 წლის დასრულებულ ციკლს ეხება.'),
   faculty: pair('Fakültə və ya məktəb', 'ფაკულტეტი ან სკოლა'),
@@ -105,52 +117,64 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
     </article>`;
   }
 
+  function facultyCard([id, unit]) {
+    const count = programs.filter(program => program.faculty === id).length;
+    return `<article class="tile program">
+      <div class="card-top"><span class="symbol violet">${icon('campus')}</span><span class="tag">${count} ${t('programCount')}</span></div>
+      <h2>${bread(id,val(unit.title))}</h2><p>${bread(unit.university,val(universities[unit.university].title))}</p>
+      <div class="tile-bottom">${link(id,'openUnit')}</div>
+    </article>`;
+  }
+
   function list() {
     const uniOptions = sorts(Object.entries(universities),lang);
     const relevant = filters.university ? programs.filter(p => p.university === filters.university) : programs;
     const unitOptions = sorts(Object.entries(faculties).filter(([,unit]) => !filters.university || unit.university === filters.university),lang);
-    const options = [
-      ['university',t('university'),uniOptions.map(([id,item]) => [id,val(item.title)])],
-      ['faculty',t('faculty'),unitOptions.map(([id,item]) => [id,val(item.title) + (filters.university ? '' : ' · ' + val(universities[item.university].title))])],
-      ...['city','degree','language'].map(key => [key,t(key === 'language' ? 'instruction' : key),
-        [...new Set(relevant.map(program => program[key]).filter(Boolean))].map(id => [id,label(id)]).sort((a,b) => a[1].localeCompare(b[1],lang))])
-    ];
+    const advanced = ['city','degree','language'].map(key => [key,t(key === 'language' ? 'instruction' : key),
+      [...new Set(relevant.map(program => program[key]).filter(Boolean))].map(id => [id,label(id)]).sort((a,b) => a[1].localeCompare(b[1],lang))]);
+    const select = (key, title, items) => `<label><span>${title}</span><select data-filter="${key}"><option value="">${t('all')}</option>
+      ${items.map(([id,name]) => `<option value="${esc(id)}" ${filters[key] === id ? 'selected' : ''}>${name}</option>`).join('')}
+    </select></label>`;
+    const hint = t(mode === 'faculties' ? 'findFaculty' : mode === 'programs' ? 'findProgram' : 'findUniversity');
     return `${heading(t('universities'),t('summary'))}
       <div class="catalog-overview">
         <span><strong>${uniOptions.length}</strong> ${t('universityCount')}</span>
         <span><strong>${Object.keys(faculties).length}</strong> ${t('facultyCount')}</span>
         <span><strong>${programs.length}</strong> ${t('programCount')}</span>
       </div>
-      <div class="catalog-controls">
-        <label class="searchbox catalog-search"><span class="visually-hidden">${t('search')}</span>${icon('search',20)}
-          <input type="search" data-query="universities" value="${esc(query)}" placeholder="${t('search')}" autocomplete="off">
+      <div class="catalog-controls catalog-chooser">
+        <div class="chips catalog-mode" role="group" aria-label="${t('resultsMode')}">
+          ${[['institutions','universities'],['faculties','facultyTab'],['programs','programTab']].map(([key,title]) => `<button type="button" data-catalog-mode="${key}" aria-pressed="${mode === key}">${t(title)}</button>`).join('')}
+        </div>
+        <label class="searchbox catalog-search"><span class="visually-hidden">${hint}</span>${icon('search',20)}
+          <input type="search" data-query="universities" value="${esc(query)}" placeholder="${hint}" autocomplete="off">
         </label>
-        <fieldset class="filter-box"><legend>${t('filters')}</legend><div class="filter-grid">
-          ${options.map(([key,title,items]) => `<label><span>${title}</span><select data-filter="${key}"><option value="">${t('all')}</option>
-            ${items.map(([id,name]) => `<option value="${esc(id)}" ${filters[key] === id ? 'selected' : ''}>${name}</option>`).join('')}
-          </select></label>`).join('')}
-        </div><button type="button" class="quiet-button" data-action="reset-filters">${t('reset')}</button></fieldset>
-      </div>
-      <div class="chips catalog-mode" role="group" aria-label="${t('resultsMode')}">
-        ${[['institutions','universities'],['programs','programTab']].map(([key,title]) => `<button type="button" data-catalog-mode="${key}" aria-pressed="${mode === key}">${t(title)}</button>`).join('')}
-      </div>
-      <div id="results">${results()}</div>`;
+        ${mode === 'institutions' ? '' : `<div class="catalog-picks filter-grid">
+          ${select('university',t('pickUniversity'),uniOptions.map(([id,item]) => [id,val(item.title)]))}
+          ${mode === 'programs' && filters.university && unitOptions.length ? select('faculty',t('pickFaculty'),unitOptions.map(([id,item]) => [id,val(item.title)])) : ''}
+        </div>
+        ${filters.university && !unitOptions.length ? `<p class="catalog-source">${t('noUnits')}</p>` : ''}
+        ${mode === 'programs' ? `<details class="catalog-advanced" ${advanced.some(([key]) => filters[key]) ? 'open' : ''}>
+          <summary>${t('advanced')}</summary><div class="filter-grid">${advanced.map(args => select(...args)).join('')}</div></details>` : ''}
+        ${Object.values(filters).some(Boolean) || query ? `<button type="button" class="quiet-button" data-action="reset-filters">${t('reset')}</button>` : ''}`}
+      </div><div id="results">${results()}</div>`;
   }
 
   function results() {
-    const matches = searchPrograms(programs,query,filters,lang);
-    const matchedInstitutions = new Set(matches.map(program => program.university));
-    const includeIndependent = !filters.faculty && !filters.degree && !filters.language;
-    const institutions = sorts(Object.entries(universities).filter(([id, item]) =>
-      matchedInstitutions.has(id) || (includeIndependent && (!filters.university || id === filters.university) &&
-        (!filters.city || item.cities.includes(filters.city)) && searchUniversity(item,query,lang))),lang);
-    const items = mode === 'institutions' ? institutions : matches;
+    const matches = mode === 'programs' ? searchPrograms(programs,query,filters,lang) : [];
+    const institutions = mode === 'institutions' ? sorts(Object.entries(universities).filter(([, item]) => searchUniversity(item,query,lang)),lang) : [];
+    const units = mode === 'faculties' ? sorts(Object.entries(faculties).filter(([, unit]) => {
+      const uni = universities[unit.university];
+      return (!filters.university || filters.university === unit.university) &&
+        includesQuery([...Object.values(unit.title), ...Object.values(uni.title), uni.officialEn],query,lang);
+    }),lang) : [];
+    const items = mode === 'institutions' ? institutions : mode === 'faculties' ? units : matches;
     if (!items.length) return empty('tryFilters');
-    const unit = mode === 'institutions' ? 'universityCount' : 'programCount';
+    const unit = mode === 'institutions' ? 'universityCount' : mode === 'faculties' ? 'facultyCount' : 'programCount';
     const perPage = 12;
     const pages = Math.ceil(items.length / perPage);
     const current = Math.min(page,pages - 1);
-    const renderCard = mode === 'institutions' ? universityCard : programCard;
+    const renderCard = mode === 'institutions' ? universityCard : mode === 'faculties' ? facultyCard : programCard;
     return `<p class="result-count">${items.length} ${t(unit)}</p>
       <div class="listing">${items.slice(current * perPage,(current + 1) * perPage).map(renderCard).join('')}</div>
       ${pages > 1 ? `<div class="actions catalog-pagination">
@@ -180,16 +204,28 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
         ${sourceLine(uni.source,t('eqe'))}
         ${uni.website ? `<p class="catalog-source">${source(uni.website,t('universitySite'))}</p>` : ''}
       </div>
-      ${units.length ? `<section class="catalog-groups" aria-label="${t('faculty')}">${units.map(([fid,unit]) => {
-          const list = offered.filter(program => program.faculty === fid);
-          return `<details class="reading-body" ${list.length ? 'open' : ''}><summary>${val(unit.title)} <span class="tag">${list.length} ${t('programCount')}</span></summary>
-            <p>${lang === 'az' ? esc(unit.title.az + ' üzrə rəsmi akademik bölmə və bu kataloqda onunla əlaqələndirilmiş proqramlar.') :
-              esc(unit.title.ka + ' — ოფიციალური აკადემიური ერთეული და კატალოგში მასთან დაკავშირებული პროგრამები.')}</p>
-            ${sourceLine(unit.url,t('facultySource'))}${list.length ? programList(list) : ''}</details>`;
-        }).join('')}</section>` : ''}
+      ${units.length ? `<section class="catalog-groups"><h2>${t('pickFaculty')}</h2>
+        <div class="faculty-pills">${units.map(([fid,unit]) => `<a class="button" href="${path(fid)}">${val(unit.title)}</a>`).join('')}</div>
+        </section>` : ''}
+      ${offered.length ? `<p class="catalog-source"><button class="button" type="button" data-catalog-university="${id}">${t('browse')}</button></p>` : ''}
       ${independent.length ? `<section class="reading-body catalog-groups"><h2>${t('withinUniversity')}</h2>
         <p>${t('noFaculty')}</p>${programList(independent)}</section>` : ''}
       </article>`;
+  }
+
+  function faculty(id) {
+    const unit = faculties[id];
+    const uni = universities[unit.university];
+    const list = programs.filter(program => program.faculty === id);
+    return `<article class="reading catalog-reading">
+      <nav class="catalog-breadcrumb">${link('', 'allUniversities')} <span aria-hidden="true">›</span> ${bread(unit.university,val(uni.title))}</nav>
+      ${heading(val(unit.title), val(uni.title))}
+      <section class="reading-body"><h2>${t('unitPrograms')}</h2>
+        ${sourceLine(unit.url,t('facultySource'))}
+        ${list.length ? `<ul class="catalog-program-list">${list.map(programRow).join('')}</ul>` :
+          `<p>${t('unitCoverage')}</p><div class="actions">${link(unit.university, 'explore', 'button')}</div>`}
+      </section>
+    </article>`;
   }
 
   function examList(items, key) {
@@ -210,13 +246,13 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
       <nav class="catalog-breadcrumb" aria-label="${t('universities')}">${link('', 'allUniversities')} <span aria-hidden="true">›</span> ${bread(program.university,val(uni.title))}</nav>
       ${heading(val(program.title),esc(subtitle))}
       <div class="reading-body catalog-facts">
-        <p class="official"><strong>${t('official')}</strong><br><span lang="ka">${esc(program.title.ka)}</span></p>
+        <p class="official"><strong>${t('official')}</strong><br><span lang="${program.official ? 'en' : 'ka'}">${esc(program.official || program.title.ka)}</span></p>
         <dl class="facts">
-          ${[['university',bread(program.university,val(uni.title))],['faculty',unit ? val(unit.title) : t('noFaculty')],
+          ${[['university',bread(program.university,val(uni.title))],['faculty',unit ? bread(program.faculty,val(unit.title)) : t('noFaculty')],
             ['instruction',label(program.language)],['city',label(program.city)],['degree',label(program.degree)],
             ['latest',time]].map(([key,value]) => `<div><dt>${t(key)}</dt><dd>${value}</dd></div>`).join('')}
         </dl>
-        ${unit ? sourceLine(unit.url,t('facultySource')) : ''}
+        ${unit ? sourceLine(program.facultySource || unit.url,t('facultySource')) : ''}
         ${bookmarkControls}
       </div>
       <section class="reading-body catalog-groups" id="program-admission"><h2>${t('entry')}</h2>
@@ -241,6 +277,6 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
       </section>
     </article>`;
   }
-  return { list, results, institution, programDetail };
+  return { list, results, institution, faculty, programDetail };
 }
 

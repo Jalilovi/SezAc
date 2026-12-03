@@ -1,4 +1,6 @@
 import { pair } from './i18n.js';
+import { stemLessons } from './curriculum-stem.js';
+import { humanitiesLessons } from './curriculum-humanities.js';
 
 const question = (prompt, options, answer, explanation) => ({ prompt, options, answer, explanation });
 const shared = (...values) => values.map(value => pair(value, value));
@@ -108,5 +110,19 @@ export const lessons = [
         pair('Torpağa sızan su', 'ნიადაგში ჩაჟონილი წყალი'), pair('Stəkanın çölündəki damcılar', 'ჭიქის გარეთა ზედაპირზე გაჩენილი წვეთები'), pair('Buluddan düşən qar', 'ღრუბლიდან მოსული თოვლი'), pair('Dənizdən qalxan buxar', 'ზღვიდან ასული ორთქლი')
       ], 2, pair('Qar buluddan yerə düşən bərk yağıntıdır.', 'თოვლი მყარი ნალექია, რომელიც ღრუბლიდან მიწაზე ეცემა.'))
     ]
-  }
+  },
+  ...stemLessons,
+  ...humanitiesLessons
 ];
+
+const examSubjects = [...new Set(lessons.map(lesson => lesson.subject))];
+
+export const reviews = examSubjects.flatMap(subject => {
+  const group = lessons.filter(lesson => lesson.subject === subject);
+  if (group.length < 2) return [];
+  return [{
+    id: 'review-' + subject, subject, icon: 'test', color: group[0].color,
+    topics: group.map(lesson => lesson.title),
+    questions: group.flatMap(lesson => lesson.questions)
+  }];
+});

@@ -1,8 +1,12 @@
 # SezAc üniversite kataloğu doğrulama raporu
 
+## Son genişletme
+
+Güncel arayüz **60 üniversite, 83 fakülte veya okul ve 680 program** gösterir. Bu sürümde üç üniversitenin 16 akademik birimi, doğrulanmış program bağlantıları ve GAU’nun dört yüksek lisans seçeneği eklendi. Aşağıdaki ilk 2026 içe aktarma denetimi, NAEC programlarının başlangıç sayımını belgeler. [Yeni akademik birim kaynakları](README.md#araştırma-ve-içerik-kapsamı)
+
 Kontrol tarihi **3 Aralık 2026**. Ana alım kaynak seti NAEC’nin 10 Ağustos 2026 tarihli, 1.275 sayfalık belgesidir. PDF’nin SHA-256 özeti `f3ff6663bcd1081116eb49592f44c0763bfd8c8701261cf75115640bee769f54` değeridir. Ekim belgesi boş kalan yerler için ayrı bir aşamadır. Site Ekim satırına ayrı kaynak bağlantısı verir, ana kontenjanını Ekim kontenjanıyla değiştirmez.
 
-## Kapsam
+## İlk içe aktarmada kapsam
 
 - **60** yetkilendirilmiş üniversite, **67** doğrulanmış fakülte veya okul, **676** diploma programı.
 - Ekteki **760** kod, ana rehber sayfalarında eşleşti. **80** hazırlık kaydı ve **6** NEWUNI programı çıkarıldı. NAEC ana rehberinde ayrıca bulunan **4** İlia dil ve entegrasyon hazırlığı da dışarıda bırakıldı.
@@ -25,6 +29,8 @@ Kontrol tarihi **3 Aralık 2026**. Ana alım kaynak seti NAEC’nin 10 Ağustos 
 
 ## Kurum bazında kalan doğrulamalar
 
+Güncel katalogda **138** programın fakülte bağlantısı, **20** programın ECTS değeri ve **1** programın bitirme koşulu belgeli. **48** kurumun fakülte dizini henüz doğrulanmış veriye dönüştürülmedi.
+
 | Kurum | Program | 2026 ana kayıt | Fakülte/okul | Fakülte bağlantısı bekleyen | ECTS bekleyen |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | İvane Cavaxişvili adına Tbilisi Dövlət Universiteti | 58 | 58 | 7 | 44 | 57 |
@@ -32,7 +38,7 @@ Kontrol tarihi **3 Aralık 2026**. Ana alım kaynak seti NAEC’nin 10 Ağustos 
 | Gürcüstan Texniki Universiteti | 44 | 42 | 13 | 34 | 38 |
 | Şota Rustaveli adına Gürcüstan Dövlət Teatr və Kino Universiteti | 12 | 12 | 0 | 12 | 12 |
 | Gürcüstan Aqrar Universiteti | 7 | 7 | 0 | 7 | 7 |
-| Tbilisi Dövlət Tibb Universiteti | 15 | 15 | 0 | 15 | 15 |
+| Tbilisi Dövlət Tibb Universiteti | 15 | 15 | 6 | 5 | 15 |
 | Akaki Tsereteli Dövlət Universiteti | 48 | 48 | 9 | 48 | 48 |
 | İlia Dövlət Universiteti | 18 | 18 | 4 | 18 | 18 |
 | Suxumi Dövlət Universiteti | 25 | 25 | 0 | 25 | 25 |
@@ -44,7 +50,7 @@ Kontrol tarihi **3 Aralık 2026**. Ana alım kaynak seti NAEC’nin 10 Ağustos 
 | Tbilisi Humanitar Tədris Universiteti | 7 | 7 | 0 | 7 | 7 |
 | Davit Tvildiani Tibb Universiteti | 2 | 2 | 0 | 2 | 2 |
 | Batumi Dövlət Dəniz Akademiyası | 6 | 6 | 0 | 6 | 6 |
-| Beynəlxalq Qara Dəniz Universiteti | 28 | 28 | 0 | 28 | 28 |
+| Beynəlxalq Qara Dəniz Universiteti | 28 | 28 | 5 | 14 | 28 |
 | İakob Qoqebaşvili adına Telavi Dövlət Universiteti | 9 | 9 | 0 | 9 | 9 |
 | Alte Universiteti | 11 | 11 | 0 | 11 | 11 |
 | Sulxan-Saba Orbeliani Universiteti | 10 | 10 | 0 | 10 | 10 |
@@ -52,7 +58,7 @@ Kontrol tarihi **3 Aralık 2026**. Ana alım kaynak seti NAEC’nin 10 Ağustos 
 | Apollon Kutateladze adına Tbilisi Dövlət Rəssamlıq Akademiyası | 20 | 20 | 0 | 20 | 20 |
 | Batumi Şota Rustaveli Dövlət Universiteti | 38 | 38 | 7 | 7 | 37 |
 | Qafqaz Beynəlxalq Universiteti | 17 | 17 | 5 | 17 | 17 |
-| Gürcüstan-Amerika Universiteti | 12 | 12 | 0 | 12 | 12 |
+| Gürcüstan-Amerika Universiteti | 16 | 12 | 5 | 0 | 12 |
 | Gürcüstan Universiteti | 20 | 20 | 6 | 20 | 19 |
 | Qafqaz Universiteti | 39 | 39 | 9 | 5 | 38 |
 | Geomedi Universiteti | 5 | 5 | 0 | 5 | 5 |
@@ -88,7 +94,7 @@ Kontrol tarihi **3 Aralık 2026**. Ana alım kaynak seti NAEC’nin 10 Ağustos 
 | Gürcüstan Pravoslav Kilsəsinin Tbilisi Ruhani Akademiyası və Seminariyası | 0 | 0 | 0 | 0 | 0 |
 | Tbilisi Beynəlxalq Universiteti (IUT) | 0 | 0 | 0 | 0 | 0 |
 
-Sütunlardaki sıfır, bu sürümde işlenen kaydın sayısıdır. 2026 ana rehberinde programı olmayan kurumların diğer dönemlerdeki programları veya başvuru yolları ayrı doğrulama gerektirir. Program düzeyindeki eksikler ve çıkarılan kodlar eşlik eden CSV’de tek tek incelenebilir.
+Sütunlardaki sıfır, bu sürümde işlenen kaydın sayısıdır. 2026 ana rehberinde programı olmayan kurumların diğer dönemlerdeki programları veya başvuru yolları ayrı doğrulama gerektirir. Program sayfalarında eksik alanlar ayrı ayrı işaretlenir.
 
 ## Kaynaklar
 

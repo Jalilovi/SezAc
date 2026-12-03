@@ -1,6 +1,6 @@
 # SezAc · Sezar Academia
 
-Gürcistan’daki öğrenciler için Azerbaycanca ve Gürcüce eğitim platformu. İlk sürümde altı özgün ders, ders başına üç soru, 28 örnekli eğitim terimi ve 60 üniversiteden 676 program bulunur. Dersler, test, sözlük ve katalog ziyaretçilere açıktır. Google ile oturum açanlar test sonuçlarını ve programları kendi hesaplarına kaydeder.
+Gürcistan’daki öğrenciler için Azerbaycanca ve Gürcüce eğitim platformu. 44 ders, 44 konu testi, 12 tekrar testi, 132 özgün soru, 102 örnekli sözlük maddesi ve 60 üniversiteden 680 program bulunur. Dersler, test, sözlük ve katalog ziyaretçilere açıktır. Google ile oturum açanlar test sonuçlarını ve programları kendi hesaplarına kaydeder.
 
 ## Yerel önizleme
 
@@ -27,6 +27,8 @@ Tarayıcıda [127.0.0.1:4173](http://127.0.0.1:4173/) adresini açın. Sunucu ya
 
 ## Araştırma ve içerik kapsamı
 
+- Ders ve testler, [Gürcistan Eğitim Bakanlığı ders standartları](https://www.mes.gov.ge/content.php?csrt=7386517102952761678&id=13272&lang=geo) ile NAEC 2026 konu programlarından yararlanır. İki dilli **İmtahan proqramı** sayfası, sağlanan konu indeksinden 14 başlık ve 235 konu maddesini ilgili resmî NAEC bağlantılarıyla gösterir. Bu dizin derslerin kapsamadığı başlıkları da içerir. Tematik ve tekrar testleri aynı soru bankasını kullanır.
+- [Gürcistan-Amerika Üniversitesi program kataloğu](https://www.gau.edu.ge/en/about/catalogue), [IBSU okul listesi](https://ibsu.edu.ge/en/about/government/administration/schools/), [IBSU program kataloğu](https://ibsu.edu.ge/new/Catalog.html) ve [Tbilisi Devlet Tıp Üniversitesi program sayfası](https://tsmu.edu/ts/content.php?aid=135&bid=92&cid=327&did=0&eid=0&id=7&lang=en) 16 yeni akademik birimin ve program bağlantılarının dayanağıdır. GAU’nun dört lisansüstü kaydı kurumsal katalog kapsamındadır.
 - Gürcistan’da konuya göre eğitim içeriği için [Gürcüce Khan Academy](https://ka.khanacademy.org/), [Teleskola](https://mes.gov.ge/content.php?csrt=16502267764547343675&id=10249&lang=eng) ve Gürcistan Eğitim Bakanlığının [iSkola ve diğer dijital kaynaklar değerlendirmesi](https://mes.gov.ge/uploads/files/2342.pdf#page=32) incelendi. Uluslararası [Khan Academy matematik kataloğu](https://www.khanacademy.org/math), konu grupları ve dersten uygulamaya geçişe örnek oldu.
 - Sözlükte iki dilde örnek cümleleri kelimeyle birlikte sunmak için [Cambridge Dictionary](https://dictionary.cambridge.org/dictionary/english/assignment) incelendi. Katalog aramasında [UCAS Explore](https://www.ucas.com/explore/search) örneğindeki program ve kurum üzerinden göz atma modeli değerlendirildi.
 - Üniversite kataloğunda EQE yetki sicili, NAEC’nin 2026 Ağustos ana kabul ve Ekim ek yerleştirme rehberleri ile üniversite sayfaları kullanıldı. [Kapsam, sayımlar ve kurum bazında eksikler](CATALOG.md).

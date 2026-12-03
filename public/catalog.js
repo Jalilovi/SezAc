@@ -1,9 +1,15 @@
 import { pair } from './i18n.js';
+import { subjectWords } from './dictionary-entries.js';
+import { extraFaculties, extraUniversityPrograms, verifiedSchoolByCode } from './university-additions.js';
 import directory from './university-data/directory.js';
 import allPrograms from './university-data/programs.js';
 
-export const { checked, universities, faculties, cities, mainGuide, secondaryGuide } = directory;
-export const programs = allPrograms;
+export const { checked, universities, cities, mainGuide, secondaryGuide } = directory;
+export const faculties = { ...directory.faculties, ...extraFaculties };
+export const programs = [...allPrograms.map(program => {
+  const verified = verifiedSchoolByCode.get(program.code);
+  return verified ? { ...program, ...verified } : program;
+}), ...extraUniversityPrograms];
 export const labels = {
   ...cities,
   bachelor: pair('Bakalavriat', 'ბაკალავრიატი'),
@@ -59,5 +65,6 @@ export const words = [
   ['təqaüd', 'სტიპენდია', 'Tələbə təqaüd aldı.', 'სტუდენტმა სტიპენდია მიიღო.'],
   ['təhsil haqqı', 'სწავლის საფასური', 'Təhsil haqqını rəsmi səhifədən yoxla.', 'სწავლის საფასური ოფიციალურ გვერდზე გადაამოწმე.'],
   ['son müraciət tarixi', 'განაცხადის ბოლო ვადა', 'Son müraciət tarixini təqvimdə qeyd et.', 'განაცხადის ბოლო ვადა კალენდარში მონიშნე.'],
-  ['qəbul', 'მიღება', 'Universitet qəbul şərtlərini açıqladı.', 'უნივერსიტეტმა მიღების პირობები გამოაქვეყნა.']
+  ['qəbul', 'მიღება', 'Universitet qəbul şərtlərini açıqladı.', 'უნივერსიტეტმა მიღების პირობები გამოაქვეყნა.'],
+  ...subjectWords
 ];

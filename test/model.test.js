@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { copy } from '../public/i18n.js';
-import { lessons } from '../public/lessons.js';
+import { lessons, reviews } from '../public/lessons.js';
+import { syllabus } from '../public/syllabus-data.js';
 import { checked, faculties, labels, mainGuide, programs, universities, words } from '../public/catalog.js';
 import { includesQuery, parseRoute, score, searchPrograms, searchUniversity, searchWords } from '../public/model.js';
 
@@ -38,7 +39,7 @@ test('dictionary matches the selected language, including Azerbaijani capital le
   assert.equal(searchWords(words, 'MƏKTƏB', 'az')[0][1], 'სკოლა');
   assert.equal(searchWords(words, ' სკოლა ', 'ka')[0][0], 'məktəb');
   assert.equal(searchWords(words, 'məktəb', 'ka').length, 0);
-  assert.ok(words.every(row => row.length === 4 && row.every(Boolean)));
+  assert.ok(words.every(row => (row.length === 4 || row.length === 5) && row.every(Boolean)));
 });
 
 test('catalog filters compose across institution, faculty, language, degree and city', () => {
@@ -58,9 +59,9 @@ test('catalog filters compose across institution, faculty, language, degree and 
 
 test('catalog verifies every institution, faculty and program is bilingual and consistently keyed', () => {
   assert.match(checked, /^\d{4}-\d{2}-\d{2}$/);
-  assert.equal(programs.length, 676);
+  assert.equal(programs.length, 680);
   assert.equal(Object.keys(universities).length, 60);
-  assert.equal(Object.keys(faculties).length, 67);
+  assert.equal(Object.keys(faculties).length, 83);
   assert.equal(new Set(programs.map(program => program.id)).size, programs.length);
   assert.equal(new Set(programs.map(program => [program.university, program.title.ka, program.degree, program.language, program.city].join('|'))).size, programs.length);
   const national = programs.filter(item => item.page);
@@ -109,4 +110,35 @@ test('national fees and exams remain separate from October and university-only r
   assert.equal(gtu.page, undefined);
   assert.equal(gtu.seats, undefined);
   assert.deepEqual(gtu.exams, []);
+});
+
+test('expanded practice, glossary and syllabus remain usable in both languages', () => {
+  assert.equal(lessons.length, 44);
+  assert.equal(lessons.reduce((total, lesson) => total + lesson.questions.length, 0), 132);
+  assert.equal(reviews.length, 12);
+  for (const review of reviews) {
+    const group = lessons.filter(lesson => lesson.subject === review.subject);
+    assert.deepEqual(review.questions, group.flatMap(lesson => lesson.questions));
+    assert.ok(review.questions.length >= 6);
+  }
+  for (const language of ['az', 'ka']) {
+    const index = language === 'az' ? 0 : 1;
+    assert.equal(new Set(words.map(row => row[index])).size, words.length);
+  }
+  assert.equal(words.length, 102);
+  assert.equal(syllabus.length, 14);
+  assert.equal(syllabus.reduce((total, group) => total + group.topics.length, 0), 235);
+  for (const group of syllabus) {
+    bilingual(group.name);
+    assert.ok(group.topics.every(topic => topic.length === 2 && topic.every(Boolean)));
+    assert.ok(group.sources.length && group.sources.every(url => new URL(url).hostname.endsWith('naec.ge')));
+  }
+});
+
+test('new faculties link to the correct institutions and postgraduate entries keep their admission scope', () => {
+  assert.equal(searchPrograms(programs, '', { faculty: 'u_120-tech' }, 'ka').length, 3);
+  assert.ok(searchPrograms(programs, 'სტომატოლოგ', { faculty: 'u_006-int' }, 'az').length >= 2);
+  const postgrad = searchPrograms(programs, '', { faculty: 'u_120-business', degree: 'master' }, 'az');
+  assert.equal(postgrad.length, 4);
+  assert.ok(postgrad.every(program => !program.page && !program.exams.length && program.creditSource));
 });

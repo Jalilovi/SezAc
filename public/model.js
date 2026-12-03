@@ -41,7 +41,7 @@ export function score(questions, answers) {
 
 export function parseRoute(hash) {
   const [page, id, extra] = hash.replace(/^#\/?/, '').split('/');
-  if (!extra && !id && ['', 'lessons', 'tests', 'dictionary', 'universities', 'panel'].includes(page)) {
+  if (!extra && !id && ['', 'lessons', 'tests', 'dictionary', 'universities', 'syllabus', 'panel'].includes(page)) {
     return { page: page || 'home' };
   }
   if (!extra && /^[a-z0-9_-]+$/.test(id || '') && ['lessons', 'universities', 'quiz'].includes(page)) {
