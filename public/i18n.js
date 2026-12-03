@@ -115,7 +115,7 @@ export const copy = {
   dataLoading: pair('Məlumat yüklənir…', 'მონაცემები იტვირთება…'),
   dataError: pair('Məlumatla bağlı əməliyyat alınmadı. Yenidən cəhd et.', 'მონაცემებზე მოქმედება ვერ შესრულდა. სცადე ხელახლა.'),
   tryAgain: pair('Yenidən cəhd et', 'ხელახლა ცდა'),
-  history: pair('Test tarixçəsi', 'ტესტების ისტორია'),
+  testHistory: pair('Test tarixçəsi', 'ტესტების ისტორია'),
   progress: pair('İrəliləyiş', 'პროგრესი'),
   completed: pair('Tamamlanan mövzular', 'დასრულებული თემები'),
   savedPrograms: pair('Saxlanmış proqramlar', 'შენახული პროგრამები'),

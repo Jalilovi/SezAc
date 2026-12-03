@@ -49,7 +49,9 @@ const count = (value, key) => `${value} ${t(key)}`;
 const chapterTitle = item => item.topics ? t(item.subject) + ' · ' + t('reviewQuiz') : l(item.title);
 const chapterSummary = item => item.topics ? t('reviewQuizBlurb') : l(item.summary);
 const quizBackLink = item => item.topics ? link('tests', 'backTests', 'back-link') : link('lessons', 'openLesson', 'back-link', item.id);
-const date = value => new Intl.DateTimeFormat(lang, { dateStyle: 'medium', timeZone: 'Asia/Tbilisi' }).format(new Date(value));
+const date = value => new Intl.DateTimeFormat('en-GB', {
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Asia/Tbilisi'
+}).format(new Date(value));
 
 function link(page, key, classes = 'button', id) {
   return `<a class="${classes}" href="${href(page, id)}">${t(key)}</a>`;
@@ -296,7 +298,7 @@ function panel() {
     ${dataState ? '' : `<div class="panel-grid">
       <section class="reading-body"><h2>${t('progress')}</h2><p>${t('completed')} · ${lessons.filter(lesson => completed.has(lesson.id)).length} / ${lessons.length}</p>
         <progress aria-label="${t('completed')}" value="${lessons.filter(lesson => completed.has(lesson.id)).length}" max="${lessons.length}"></progress>
-        <h2>${t('history')}</h2>
+        <h2>${t('testHistory')}</h2>
         ${attempts.length ? `<ul class="panel-list">${attempts.map(attempt => {
           const lesson = allTests.find(item => item.id === attempt.lesson_id);
           return `<li><span>${lesson ? `<a class="text-link" href="${href(lesson.topics ? 'quiz' : 'lessons', lesson.id)}">${chapterTitle(lesson)}</a>` : t('missingPage')}
