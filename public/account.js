@@ -1,7 +1,7 @@
 import config from './config.js';
 
 const storageKey = 'sezac-oauth-return';
-const sdkUrl = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.86.0/dist/umd/supabase.min.js';
+const sdkUrl = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js';
 export const accountConfigured = Boolean(config.supabaseUrl && config.supabaseKey?.startsWith('sb_publishable_'));
 let client;
 
