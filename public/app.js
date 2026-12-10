@@ -1,3 +1,4 @@
+import { readSezAcContinuity } from './core/v1/continuity.js';
 import { copy } from './i18n.js';
 import { lessons, reviews } from './lessons.js';
 import { faculties, universities, programs, words } from './catalog.js';
@@ -25,7 +26,9 @@ let catalogPage = 0;
 const queries = { lessons: '', tests: '', dictionary: '', universities: '' };
 const subjects = { lessons: '', tests: '', dictionary: '' };
 const quizzes = new Map();
-let lang = localStorage.getItem('sezac-language') === 'ka' ? 'ka' : 'az';
+const continuity = readSezAcContinuity(new URL(window.location.href));
+const savedLanguage = localStorage.getItem('sezac-language') === 'ka' ? 'ka' : 'az';
+let lang = continuity?.locale ?? savedLanguage;
 let direction = lang;
 let mobileOpen = false;
 let route = parseRoute(location.hash);
