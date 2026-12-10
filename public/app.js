@@ -26,7 +26,13 @@ let catalogPage = 0;
 const queries = { lessons: '', tests: '', dictionary: '', universities: '' };
 const subjects = { lessons: '', tests: '', dictionary: '' };
 const quizzes = new Map();
-const continuity = readSezAcContinuity(new URL(window.location.href));
+const arrival = new URL(window.location.href);
+const continuity = readSezAcContinuity(arrival);
+if (continuity) {
+  arrival.searchParams.delete('continuity');
+  arrival.searchParams.delete('lang');
+  history.replaceState(history.state, '', arrival);
+}
 const savedLanguage = localStorage.getItem('sezac-language') === 'ka' ? 'ka' : 'az';
 let lang = continuity?.locale ?? savedLanguage;
 let direction = lang;
