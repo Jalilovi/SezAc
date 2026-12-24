@@ -47,6 +47,7 @@ let bookmarkBusy = false;
 let feedback = '';
 let requestNumber = 0;
 let returnAfterLogin = '';
+let hasRendered = false;
 
 const t = key => copy[key][lang];
 const l = value => value[lang];
@@ -352,7 +353,9 @@ function render() {
   document.querySelector('.skip').textContent = t('skip');
   document.querySelector('meta[name="description"]').content = t('description');
   renderHeader();
-  main.innerHTML = `<div class="page-enter">${pageContent()}</div>`;
+  const homeIntro = !hasRendered && route.page === 'home';
+  hasRendered = true;
+  main.innerHTML = `<div class="page-enter${homeIntro ? ' home-intro' : ''}">${pageContent()}</div>`;
   document.title = route.page === 'home' ? 'SezAc · Sezar Academia' : `${main.querySelector('h1').textContent} · SezAc`;
   footer.innerHTML = `<div class="shell footer-inner"><a class="brand footer-brand" href="#/" aria-label="SezAc — ${t('home')}">
     <img src="./assets/logo.svg" width="31" height="31" alt=""><span>SezAc<span>.</span></span></a><span>${t('about')}</span></div>`;
