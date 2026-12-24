@@ -329,3 +329,42 @@ progress::-moz-progress-bar { background: #3e7759; border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
+
+/* Shared Sezar Labs signature: exact official paths, SezAc forest/gold surface. */
+#sezar-signature:not([hidden]) {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: .25rem;
+  background: var(--forest-dark);
+  color: var(--accent);
+  pointer-events: none;
+  animation: sezar-signature-out 150ms ease 900ms both;
+}
+#sezar-signature svg { display: block; width: 96px; height: 96px; }
+#sezar-signature path {
+  stroke-dasharray: 200;
+  animation: sezar-signature-write 900ms cubic-bezier(.2,.75,.2,1) both;
+}
+.sezar-signature-wordmark { color: #fffefa; font: 600 1.05rem/1.35 var(--sans); letter-spacing: .13em; }
+.sezar-signature-product { color: var(--accent); font: 600 .75rem/1.4 var(--sans); letter-spacing: .16em; }
+@keyframes sezar-signature-write {
+  from { stroke-dashoffset: 200; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes sezar-signature-out {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+/* Keep the previously shipped hero sequence visible after the veil clears. */
+.sezar-signature-active .home-intro,
+.sezar-signature-active .home-intro *,
+.sezar-signature-active .home-intro *::before {
+  animation-play-state: paused !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #sezar-signature:not([hidden]) { display: none; }
+}
