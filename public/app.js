@@ -1,3 +1,4 @@
+import { startSignature } from './signature.js';
 import { readSezAcContinuity } from './core/v1/continuity.js';
 import { copy } from './i18n.js';
 import { lessons, reviews } from './lessons.js';
@@ -27,6 +28,7 @@ const queries = { lessons: '', tests: '', dictionary: '', universities: '' };
 const subjects = { lessons: '', tests: '', dictionary: '' };
 const quizzes = new Map();
 const arrival = new URL(window.location.href);
+const signatureArrival = arrival.href;
 const continuity = readSezAcContinuity(arrival);
 if (continuity) {
   arrival.searchParams.delete('continuity');
@@ -646,4 +648,5 @@ window.addEventListener('keydown', event => {
 });
 
 render();
+startSignature(signatureArrival);
 if (accountConfigured) void initAuth();
