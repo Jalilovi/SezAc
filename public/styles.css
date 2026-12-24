@@ -282,6 +282,50 @@ progress::-moz-progress-bar { background: #3e7759; border-radius: 999px; }
   .footer-inner { padding-block: .6rem; flex-wrap: wrap; }
 }
 
+
+/* Initial home entrance: the editorial hero reveals in one short, non-blocking sequence. */
+@media (prefers-reduced-motion: no-preference) {
+  .home-intro { animation: none; }
+  .home-intro .hero-art {
+    transform-origin: right center;
+    animation: sezac-art-in 720ms cubic-bezier(.22,.68,.25,1) backwards;
+  }
+  .home-intro .hero-label::before {
+    transform-origin: left center;
+    animation: sezac-rule-in 500ms cubic-bezier(.2,.7,.2,1) backwards;
+  }
+  .home-intro .hero-label,
+  .home-intro .hero h1,
+  .home-intro .hero-description,
+  .home-intro .hero-content > .actions,
+  .home-intro .resource-section > h2,
+  .home-intro .resource-card {
+    animation: sezac-content-in 460ms cubic-bezier(.16,.8,.3,1) backwards;
+  }
+  .home-intro .hero h1 { animation-delay: 45ms; }
+  .home-intro .hero-description { animation-delay: 100ms; }
+  .home-intro .hero-content > .actions { animation-delay: 155ms; }
+  .home-intro .resource-section > h2 { animation-delay: 130ms; }
+  .home-intro .resource-card:nth-child(1) { animation-delay: 175ms; }
+  .home-intro .resource-card:nth-child(2) { animation-delay: 210ms; }
+  .home-intro .resource-card:nth-child(3) { animation-delay: 245ms; }
+  .home-intro .resource-card:nth-child(4) { animation-delay: 280ms; }
+  /* Keyboard interaction takes precedence over decorative motion. */
+  .home-intro:focus-within, .home-intro:focus-within * { animation: none; }
+  @keyframes sezac-art-in {
+    from { opacity: .72; transform: scale(1.045); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes sezac-rule-in {
+    from { transform: scaleX(.05); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes sezac-content-in {
+    from { opacity: .72; transform: translateY(10px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
