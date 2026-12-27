@@ -34,6 +34,20 @@ Tarayıcıda [127.0.0.1:4173](http://127.0.0.1:4173/) adresini açın. Sunucu ya
 - Üniversite kataloğunda EQE yetki sicili, NAEC’nin 2026 Ağustos ana kabul ve Ekim ek yerleştirme rehberleri ile üniversite sayfaları kullanıldı. [Kapsam, sayımlar ve kurum bazında eksikler](CATALOG.md).
 - Kimlik doğrulama ve hesap erişimi için [Supabase Google OAuth](https://supabase.com/docs/guides/auth/social-sign-in/auth-google) ve [PostgreSQL satır düzeyi güvenlik](https://supabase.com/docs/guides/database/postgres/row-level-security) belgeleri kullanıldı.
 
+## Katalog kullanımı ve ürün sınırı
+
+- Üniversite, fakülte ve program aramasında farklı alanlardan birden fazla kelime kullanılabilir (ör. `Batumi maliyyə` veya `1140135 maliyyə`). Üniversite/fakülte filtresi değişince artık geçerli olmayan alt filtreler kaldırılır.
+- Program kartından veya ayrıntı sayfasından en çok üç kayıt seçilip aynı ekranda şehir, derece, öğretim dili, 2026 ana kabul ücret/kontenjan bilgisi, kaynaklar, doğrulanmış ECTS/süre ve zorunlu veya seçmeli sınavlar karşılaştırılabilir. Seçim yalnızca açık sayfa oturumunda tutulur; Google hesabına ait kayıtlardan ve Supabase verilerinden bağımsızdır. Kaynaksız alanlar “Təsdiqlənməyib” / “არ არის დადასტურებული” olarak görünür; sıfır veya ücretsiz olduğu varsayılmaz.
+- SezAc ders, konu çalışması, sözlük ve üniversite kataloğu ürünüdür; resmî deneme/imtihan akışları IPS'dedir. Mevcut `#/lessons/<id>` bağlantıları korunur. Core Continuity 1.1.0 alıcısı, tel sürümü 1 ve doğrulanmış `math.fractions → fractions` eşlemesini korur; kanonik `https://sezac.sezarlabs.com/public/` ve eski `https://jalilovi.github.io/SezAc/public/` girişlerini kabul eder. Geçersiz, tekrarlı veya yabancı parametrelerle gelinen URL tercih değiştirmez; yalnız Continuity işaretleri temizlenir. Desteklenen geçici AZ/KA giriş dili kayıtlı tercihi değiştirmez. İleride yeni doğrulanmış konu eşlemeleri Core ve tüketici ürünlerle birlikte sürümlenmelidir; bu alıcı değişikliği yeni konu eşlemesi uydurmaz.
+
+## Öğrenme yolu ve ilerleme
+
+Ana sayfanın “Öyrənməyə başla” çağrısı artık `#/path` öğrenme yoluna götürür. Mevcut 44 ders kendi konu ve fənn kimlikleriyle gruplanır. Son doğrudan konu pratiği, yalnız geçerli puan ve güncel soru toplamıyla “nəticə yoxdur”, “təkrar et” ya da “bütün cavablar doğru” olarak gösterilir. İlk öneri son eksik cevaplı konuyu tekrar etmek; yoksa henüz sonucu bulunmayan bir sonraki konuyu çalışmaktır. Bu, [Khan Academy’nin konu/ünite bazlı çalışma yaklaşımından](https://support.khanacademy.org/hc/en-us/articles/115002552631-What-are-Course-and-Unit-Mastery) esinlenen özgün SezAc uygulamasıdır; gerçek ustalık tahmini veya Khan Academy içeriği değildir.
+
+- Genel tekrar testlerinin toplam puanı tek konuya yazılmaz. Önceki yüksek puan daha yeni düşük puanı gizlemez. Soru sayısı değişmiş veya geçersiz sonuçlar ilerleme hesabından çıkarılır.
+- Girişli kullanıcılar mevcut hesabın erişilebilir sonuçları ve bu oturumun tamamlanan pratiklerini; misafirler yalnız açık sayfa oturumunu görür. Tamamlanmış misafir sonuçları Google hesabına taşınmaz; oturum değişiminde önceki kimliğin yerel kanıtı silinir. Yeni veri tabanı tablosu, kullanıcı izleme veya yerel kalıcı kişisel kayıt eklenmedi.
+- Eski ders, sözlük, konu pratiği, katalog ve Core Continuity bağlantıları korunur; resmî sınav/deneme kaynağı IPS'dir.
+
 ## Görsel varlıklar
 
 Marka çizimi [logo.svg](public/assets/logo.svg), küçük simge [favicon.svg](public/assets/favicon.svg) ve ana sayfa illüstrasyonu [caesar.webp](public/assets/caesar.webp) depodadır. Logo ve favicon özgün çizgilerdir. Ana sayfa WebP görseli yerleşik ImageGen aracıyla şu istemden üretildi:
