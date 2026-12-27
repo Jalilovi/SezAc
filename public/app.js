@@ -6,7 +6,7 @@ import { lessons, reviews } from './lessons.js';
 import { faculties, universities, programs, words } from './catalog.js';
 import { syllabus } from './syllabus-data.js';
 import { universityViews } from './university-view.js';
-import { learningEvidence, learningProgress, rememberPractice } from './learning-progress.js';
+import { clearPreviousPractice, learningEvidence, learningProgress, rememberPractice } from './learning-progress.js';
 import { icon } from './icons.js';
 import { includesQuery, normalizeCatalogFilters, parseRoute, score, searchWords, toggleComparison } from './model.js';
 import { accountConfigured, googleSignIn, openAccount, readStudent, recordAttempt, setBookmark, signOut } from './account.js';
@@ -498,9 +498,12 @@ async function loadStudent() {
 function setUser(next) {
   if (user?.id === next?.id) return;
   requestNumber++;
-  // An earlier authenticated user's answers must never be resumed by the
-  // next user. Anonymous-to-account navigation keeps its existing behavior.
-  if (user && user.id !== next?.id) quizzes.clear();
+  // End the prior identity's local practice evidence. Authenticated answers
+  // cannot appear for another user. A guest may continue an unfinished quiz
+  // after sign-in, but completed anonymous scores aren't account results.
+  clearPreviousPractice(practiceSession, user?.id, next?.id);
+  if (user) quizzes.clear();
+  else for (const [id, quiz] of quizzes) if (quiz.result) quizzes.delete(id);
   student = { attempts: [], saved: new Set() };
   dataState = '';
   user = next;

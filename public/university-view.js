@@ -60,6 +60,7 @@ const catalogText = {
   routeLink: pair('NAEC qeydiyyat portalı', 'NAEC-ის სარეგისტრაციო პორტალი'),
   subjects: pair('Məcburi fənlər və sınaqlar', 'სავალდებულო საგნები და ტურები'),
   option: pair('Aşağıdakı fənlərdən biri', 'ერთ-ერთი შემდეგი საგანი'),
+  noAlternative: pair('Mənbədə ayrıca seçim göstərilməyib', 'წყაროში ცალკე არჩევანი არ არის მითითებული'),
   threshold: pair('Minimum hədd', 'მინიმალური ზღვარი'),
   over: pair('yuxarı', 'მეტი'),
   seats: pair('Qəbul yerləri', 'მისაღები ადგილები'),
@@ -142,7 +143,7 @@ export function universityViews({ lang, query, filters, mode, page, comparison =
     ];
     function compareExams(program, optional) {
       const exams = program.exams.filter(exam => Boolean(exam[2]) === optional);
-      return exams.length ? `<ul>${exams.map(([name,minimum,,languages]) => `<li>${label(name)}${languages?.length ? ' (' + languages.map(label).join(', ') + ')' : ''}${minimum ? ': %' + esc(minimum) + ' ' + t('over') : ''}</li>`).join('')}</ul>` : '—';
+      return exams.length ? `<ul>${exams.map(([name,minimum,,languages]) => `<li>${label(name)}${languages?.length ? ' (' + languages.map(label).join(', ') + ')' : ''}${minimum ? ': %' + esc(minimum) + ' ' + t('over') : ''}</li>`).join('')}</ul>` : t(optional ? 'noAlternative' : 'unknown');
     }
     return `<p class="comparison-hint">${t('compareScroll')}</p><div id="comparison-table" class="comparison-scroll" role="region" aria-label="${t('compare')}" tabindex="0">
       <table class="comparison-table"><caption>${t('compare')}</caption>

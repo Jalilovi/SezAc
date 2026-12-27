@@ -45,7 +45,7 @@ Tarayıcıda [127.0.0.1:4173](http://127.0.0.1:4173/) adresini açın. Sunucu ya
 Ana sayfanın “Öyrənməyə başla” çağrısı artık `#/path` öğrenme yoluna götürür. Mevcut 44 ders kendi konu ve fənn kimlikleriyle gruplanır. Son doğrudan konu pratiği, yalnız geçerli puan ve güncel soru toplamıyla “nəticə yoxdur”, “təkrar et” ya da “bütün cavablar doğru” olarak gösterilir. İlk öneri son eksik cevaplı konuyu tekrar etmek; yoksa henüz sonucu bulunmayan bir sonraki konuyu çalışmaktır. Bu, [Khan Academy’nin konu/ünite bazlı çalışma yaklaşımından](https://support.khanacademy.org/hc/en-us/articles/115002552631-What-are-Course-and-Unit-Mastery) esinlenen özgün SezAc uygulamasıdır; gerçek ustalık tahmini veya Khan Academy içeriği değildir.
 
 - Genel tekrar testlerinin toplam puanı tek konuya yazılmaz. Önceki yüksek puan daha yeni düşük puanı gizlemez. Soru sayısı değişmiş veya geçersiz sonuçlar ilerleme hesabından çıkarılır.
-- Girişli kullanıcılar mevcut hesabın erişilebilir sonuçları ve bu oturumun tamamlanan pratiklerini; misafirler yalnız açık sayfa oturumunu görür. Misafir sonucu Google hesabına taşınmaz. Yeni veri tabanı tablosu, kullanıcı izleme veya yerel kalıcı kişisel kayıt eklenmedi.
+- Girişli kullanıcılar mevcut hesabın erişilebilir sonuçları ve bu oturumun tamamlanan pratiklerini; misafirler yalnız açık sayfa oturumunu görür. Tamamlanmış misafir sonuçları Google hesabına taşınmaz; oturum değişiminde önceki kimliğin yerel kanıtı silinir. Yeni veri tabanı tablosu, kullanıcı izleme veya yerel kalıcı kişisel kayıt eklenmedi.
 - Eski ders, sözlük, konu pratiği, katalog ve Core Continuity bağlantıları korunur; resmî sınav/deneme kaynağı IPS'dir.
 
 ## Görsel varlıklar

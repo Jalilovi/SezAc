@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { lessons, reviews } from '../public/lessons.js';
-import { learningEvidence, learningProgress, rememberPractice } from '../public/learning-progress.js';
+import { clearPreviousPractice, learningEvidence, learningProgress, rememberPractice } from '../public/learning-progress.js';
 import { parseRoute } from '../public/model.js';
 import { copy } from '../public/i18n.js';
 
@@ -66,4 +66,19 @@ test('session attempts remain separate for guest and distinct accounts and exclu
   rememberPractice(session,undefined,first,{id:'g2',score:3},'2026-12-27T14:05:00Z');
   assert.equal(learningEvidence(undefined,[],session)[0].score,3);
   assert.equal(learningProgress(lessons,learningEvidence(undefined,[],session)).allCorrect,1);
+});
+
+test('identity transitions discard the prior session evidence, including completed guest results', () => {
+  const session = new Map();
+  rememberPractice(session,undefined,first,{id:'g1',score:2},'2026-12-27T14:00:00Z');
+  clearPreviousPractice(session,undefined,'user-a');
+  assert.equal(session.has(null),false);
+  rememberPractice(session,'user-a',first,{id:'a1',score:1},'2026-12-27T14:01:00Z');
+  clearPreviousPractice(session,'user-a','user-b');
+  assert.equal(session.has('user-a'),false);
+  rememberPractice(session,'user-b',first,{id:'b1',score:3},'2026-12-27T14:02:00Z');
+  clearPreviousPractice(session,'user-b','user-b');
+  assert.equal(learningEvidence('user-b',[],session).length,1);
+  clearPreviousPractice(session,'user-b',undefined);
+  assert.equal(session.size,0);
 });

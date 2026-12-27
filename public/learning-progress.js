@@ -48,3 +48,9 @@ export function rememberPractice(sessionResults, accountId, lesson, result, at) 
   own.set(lesson.id, { id: result.id, lesson_id: lesson.id, score: result.score, total: lesson.questions.length, created_at: at });
   sessionResults.set(key, own);
 }
+
+export function clearPreviousPractice(sessionResults, previousAccountId, nextAccountId) {
+  const previous = previousAccountId ?? null;
+  const next = nextAccountId ?? null;
+  if (previous !== next) sessionResults.delete(previous);
+}
