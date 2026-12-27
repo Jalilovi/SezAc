@@ -1,12 +1,23 @@
 import { checked, faculties, labels, mainGuide, programs, secondaryGuide, universities } from './catalog.js';
 import { copy, pair } from './i18n.js';
 import { icon } from './icons.js';
-import { includesQuery, searchPrograms, searchUniversity } from './model.js';
+import { advancedCatalogKeys, comparisonLimit, matchesCatalogQuery, programsWithinSelection, searchPrograms, searchUniversity } from './model.js';
 
 const catalogText = {
   findUniversity: pair('Universitet adı və ya şəhər', 'უნივერსიტეტის სახელი ან ქალაქი'),
   findFaculty: pair('Fakültə, məktəb və ya universitet adı', 'ფაკულტეტის, სკოლის ან უნივერსიტეტის სახელი'),
-  findProgram: pair('Proqram adı və ya NAEC kodu', 'პროგრამის სახელი ან NAEC-ის კოდი'),
+  findProgram: pair('Proqram, şəhər və ya NAEC kodu', 'პროგრამა, ქალაქი ან NAEC-ის კოდი'),
+  compare: pair('Müqayisə et', 'შეადარე'),
+  compareAdd: pair('Müqayisə üçün seç', 'შედარებისთვის არჩევა'),
+  compareRemove: pair('Müqayisədən çıxar', 'შედარებიდან ამოღება'),
+  compareSelected: pair('Müqayisə üçün seçilənlər', 'შედარებისთვის არჩეული'),
+  compareHide: pair('Müqayisəni gizlət', 'შედარების დამალვა'),
+  compareClear: pair('Seçimi təmizlə', 'არჩევანის გასუფთავება'),
+  compareNote: pair('2–3 proqram seç. Qəbul məlumatları 2026-cı ilin əsas bələdçisinə aiddir; boş məlumat pulsuz təhsil və ya sıfır demək deyil.', 'აირჩიე 2–3 პროგრამა. მიღების მონაცემები 2026 წლის ძირითად ცნობარს ეხება; არმითითებული მონაცემი არ ნიშნავს უფასო სწავლას ან ნულს.'),
+  compareClosed: pair('Ən çox 3 proqram seçmək olar.', 'მაქსიმუმ 3 პროგრამის არჩევაა შესაძლებელი.'),
+  compareSession: pair('Seçim yalnız bu səhifə sessiyasında saxlanılır.', 'არჩევანი მხოლოდ ამ გვერდის სესიის განმავლობაში ინახება.'),
+  dataCoverage: pair('Qəbul məlumatının mənbəyi', 'მიღების მონაცემების წყარო'),
+  years: pair('Müddət', 'ხანგრძლივობა'),
   pickUniversity: pair('Universitet seç', 'აირჩიე უნივერსიტეტი'),
   pickFaculty: pair('Fakültə və ya məktəb seç', 'აირჩიე ფაკულტეტი ან სკოლა'),
   facultyTab: pair('Fakültələr', 'ფაკულტეტები'),
@@ -76,7 +87,7 @@ const sorts = (items, language) => items.sort((a, b) => a[1].title[language].loc
 const path = id => '#/universities' + (id ? '/' + id : '');
 const nFmt = (n, lang) => new Intl.NumberFormat(lang).format(n);
 
-export function universityViews({ lang, query, filters, mode, page, context }) {
+export function universityViews({ lang, query, filters, mode, page, comparison = [], comparisonOpen = false, context }) {
   const { heading, esc, date, empty } = context;
   const t = key => (catalogText[key] || copy[key])[lang];
   const val = item => esc(item[lang]);
@@ -89,6 +100,55 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
   const sourceLine = (url, title) => `<p class="catalog-source">${source(url, title)} · ${t('latest')} ${time}</p>`;
   const meta = program => [program.city ? label(program.city) : '', label(program.language), label(program.degree)].filter(Boolean).join(' · ');
   const status = program => t(program.page ? 'national' : 'officialOnly');
+  const feeText = program => typeof program.fee === 'number' ? nFmt(program.fee,lang) + ' GEL' : t(program.fee || 'unknown');
+  const picked = comparison.map(id => programs.find(program => program.id === id)).filter(Boolean);
+  const pickedIds = new Set(picked.map(program => program.id));
+
+  function compareButton(program, removeOnly = false) {
+    const selected = pickedIds.has(program.id);
+    const title = t(removeOnly ? 'compareRemove' : 'compareAdd');
+    return `<button class="button compare-button" type="button" data-compare-program="${esc(program.id)}" aria-label="${title}: ${val(program.title)}" ${removeOnly ? '' : `aria-pressed="${selected}"`} ${!selected && picked.length >= comparisonLimit ? 'disabled' : ''}>${removeOnly ? '×' : `${selected ? '<span aria-hidden="true">✓</span> ' : ''}${t('compareAdd')}`}</button>`;
+  }
+
+  function comparisonBox(detail = false) {
+    if (!picked.length && detail) return '';
+    if (!picked.length && mode !== 'programs') return '';
+    return `<section class="catalog-compare" aria-labelledby="comparison-heading">
+      <div class="compare-top"><div><h2 id="comparison-heading">${t('compareSelected')} <span class="tag">${picked.length}/${comparisonLimit}</span></h2>
+      <p>${t('compareNote')}</p></div>
+      ${picked.length ? `<button type="button" class="quiet-button" data-action="compare-clear">${t('compareClear')}</button>` : ''}</div>
+      ${picked.length ? `<ul class="compare-selection">${picked.map(program => `<li><a class="text-link" href="${path(program.id)}">${val(program.title)} <small>${val(universities[program.university].title)}</small></a>${compareButton(program,true)}</li>`).join('')}</ul>
+        <div class="actions">${detail && picked.length >= 2 ? `<button type="button" class="button primary" data-action="compare-open">${t('compare')}</button>` :
+          !detail && picked.length >= 2 ? `<button type="button" class="button primary" data-action="compare-open" aria-expanded="${comparisonOpen}" ${comparisonOpen ? 'aria-controls="comparison-table"' : ''}>${t(comparisonOpen ? 'compareHide' : 'compare')}</button>` : ''}
+          <small>${t('compareSession')}${picked.length >= comparisonLimit ? ' ' + t('compareClosed') : ''}</small></div>` : ''}
+      ${!detail && comparisonOpen && picked.length >= 2 ? comparisonTable() : ''}
+    </section>`;
+  }
+
+  function comparisonTable() {
+    const rows = [
+      ['university', program => bread(program.university,val(universities[program.university].title))],
+      ['degree', program => label(program.degree)],
+      ['instruction', program => label(program.language)],
+      ['city', program => label(program.city)],
+      ['dataCoverage', program => program.page ? source(mainGuide + '#page=' + program.page,t('mainSource') + scope(program.page)) : t('noAdmissions')],
+      ['yearlyFee', program => program.page ? feeText(program) : t('unknown')],
+      ['seats', program => program.page && Number.isInteger(program.seats) ? nFmt(program.seats,lang) : t('unknown')],
+      ['credits', program => Number.isFinite(program.ects) ? nFmt(program.ects,lang) + ' ECTS' : t('unknown')],
+      ['years', program => Number.isFinite(program.years) ? nFmt(program.years,lang) + ' ' + t('yearUnit') : t('unknown')],
+      ['subjects', program => program.page ? compareExams(program,false) : t('unknown')],
+      ['option', program => program.page ? compareExams(program,true) : t('unknown')]
+    ];
+    function compareExams(program, optional) {
+      const exams = program.exams.filter(exam => Boolean(exam[2]) === optional);
+      return exams.length ? `<ul>${exams.map(([name,minimum,,languages]) => `<li>${label(name)}${languages?.length ? ' (' + languages.map(label).join(', ') + ')' : ''}${minimum ? ': %' + esc(minimum) + ' ' + t('over') : ''}</li>`).join('')}</ul>` : '—';
+    }
+    return `<div id="comparison-table" class="comparison-scroll" role="region" aria-label="${t('compare')}" tabindex="0">
+      <table class="comparison-table"><caption>${t('compare')}</caption>
+      <thead><tr><th scope="col">${t('compare')}</th>${picked.map(program => `<th scope="col"><a class="text-link" href="${path(program.id)}">${val(program.title)}</a></th>`).join('')}</tr></thead>
+      <tbody>${rows.map(([key,render]) => `<tr><th scope="row">${t(key)}</th>${picked.map(program => `<td>${render(program)}</td>`).join('')}</tr>`).join('')}</tbody></table>
+      </div>`;
+  }
 
   function programRow(program) {
     return `<li><a class="text-link" href="${path(program.id)}">${val(program.title)}</a>
@@ -102,6 +162,7 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
       <h2>${val(program.title)}</h2><p>${bread(program.university,val(institution.title))}
       ${program.faculty ? `<br>${val(faculties[program.faculty].title)}` : ''}</p>
       <div class="tile-bottom"><span>${meta(program)}</span>${link(program.id,'details')}</div>
+      <div class="compare-card-action">${compareButton(program)}</div>
     </article>`;
   }
 
@@ -128,9 +189,9 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
 
   function list() {
     const uniOptions = sorts(Object.entries(universities),lang);
-    const relevant = filters.university ? programs.filter(p => p.university === filters.university) : programs;
+    const relevant = programsWithinSelection(programs, filters);
     const unitOptions = sorts(Object.entries(faculties).filter(([,unit]) => !filters.university || unit.university === filters.university),lang);
-    const advanced = ['city','degree','language'].map(key => [key,t(key === 'language' ? 'instruction' : key),
+    const advanced = advancedCatalogKeys.map(key => [key,t(key === 'language' ? 'instruction' : key),
       [...new Set(relevant.map(program => program[key]).filter(Boolean))].map(id => [id,label(id)]).sort((a,b) => a[1].localeCompare(b[1],lang))]);
     const select = (key, title, items) => `<label><span>${title}</span><select data-filter="${key}"><option value="">${t('all')}</option>
       ${items.map(([id,name]) => `<option value="${esc(id)}" ${filters[key] === id ? 'selected' : ''}>${name}</option>`).join('')}
@@ -153,11 +214,11 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
           ${select('university',t('pickUniversity'),uniOptions.map(([id,item]) => [id,val(item.title)]))}
           ${mode === 'programs' && filters.university && unitOptions.length ? select('faculty',t('pickFaculty'),unitOptions.map(([id,item]) => [id,val(item.title)])) : ''}
         </div>
-        ${filters.university && !unitOptions.length ? `<p class="catalog-source">${t('noUnits')}</p>` : ''}
+        ${filters.university && !unitOptions.length ? `<p class="catalog-source">${t('noUnits')}</p>` : ''}`}
         ${mode === 'programs' ? `<details class="catalog-advanced" ${advanced.some(([key]) => filters[key]) ? 'open' : ''}>
           <summary>${t('advanced')}</summary><div class="filter-grid">${advanced.map(args => select(...args)).join('')}</div></details>` : ''}
-        ${Object.values(filters).some(Boolean) || query ? `<button type="button" class="quiet-button" data-action="reset-filters">${t('reset')}</button>` : ''}`}
-      </div><div id="results">${results()}</div>`;
+        <button type="button" class="quiet-button" data-action="reset-filters" ${!Object.values(filters).some(Boolean) && !query ? 'hidden' : ''}>${t('reset')}</button>
+      </div><div id="comparison">${comparisonBox()}</div><div id="results">${results()}</div>`;
   }
 
   function results() {
@@ -166,7 +227,7 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
     const units = mode === 'faculties' ? sorts(Object.entries(faculties).filter(([, unit]) => {
       const uni = universities[unit.university];
       return (!filters.university || filters.university === unit.university) &&
-        includesQuery([...Object.values(unit.title), ...Object.values(uni.title), uni.officialEn],query,lang);
+        matchesCatalogQuery([...Object.values(unit.title), ...Object.values(uni.title), uni.officialEn, ...uni.cities.flatMap(city => Object.values(labels[city] ?? {}))],query,lang);
     }),lang) : [];
     const items = mode === 'institutions' ? institutions : mode === 'faculties' ? units : matches;
     if (!items.length) return empty('tryFilters');
@@ -238,9 +299,9 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
   function programDetail(program, bookmarkControls) {
     const uni = universities[program.university];
     const unit = faculties[program.faculty];
-    const fee = typeof program.fee === 'number' ? nFmt(program.fee,lang) + ' GEL' : t(program.fee || 'unknown');
+    const fee = feeText(program);
     const subtitle = lang === 'az'
-      ? `${program.title.az} üzrə ${labels[program.language].az.toLocaleLowerCase('az')}ndə təhsil. Qəbul və kvalifikasiya məlumatları aşağıda verilib.`
+      ? `${program.title.az} üzrə təhsil. Qəbul və verilən dərəcə barədə məlumatlar aşağıdadır.`
       : `${program.title.ka} — დეტალები მიღებისა და მისანიჭებელი კვალიფიკაციის შესახებ.`;
     return `<article class="reading catalog-reading">
       <nav class="catalog-breadcrumb" aria-label="${t('universities')}">${link('', 'allUniversities')} <span aria-hidden="true">›</span> ${bread(program.university,val(uni.title))}</nav>
@@ -254,7 +315,9 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
         </dl>
         ${unit ? sourceLine(program.facultySource || unit.url,t('facultySource')) : ''}
         ${bookmarkControls}
+        <div class="actions">${compareButton(program)}</div>
       </div>
+      <div id="comparison">${comparisonBox(true)}</div>
       <section class="reading-body catalog-groups" id="program-admission"><h2>${t('entry')}</h2>
         ${program.page ? `<span class="tag">${t('national')}</span>
           <p>${t('entryPath')} <strong>${t('naecCode')} ${esc(program.code)}</strong> · ${source('https://online.naec.ge/',t('routeLink'))}</p>
@@ -277,6 +340,6 @@ export function universityViews({ lang, query, filters, mode, page, context }) {
       </section>
     </article>`;
   }
-  return { list, results, institution, faculty, programDetail };
+  return { list, results, institution, faculty, programDetail, comparisonBox };
 }
 

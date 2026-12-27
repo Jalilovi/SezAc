@@ -7,7 +7,7 @@ import { faculties, universities, programs, words } from './catalog.js';
 import { syllabus } from './syllabus-data.js';
 import { universityViews } from './university-view.js';
 import { icon } from './icons.js';
-import { includesQuery, parseRoute, score, searchWords } from './model.js';
+import { includesQuery, normalizeCatalogFilters, parseRoute, score, searchWords, toggleComparison } from './model.js';
 import { accountConfigured, googleSignIn, openAccount, readStudent, recordAttempt, setBookmark, signOut } from './account.js';
 
 const main = document.querySelector('#main');
@@ -22,9 +22,12 @@ const sections = [
   ['dictionary', 'translate', 'blue', words.length, 'wordCount'],
   ['universities', 'campus', 'violet', programs.length, 'programCount']
 ];
-const filters = {};
+let filters = {};
 let catalogMode = 'institutions';
 let catalogPage = 0;
+let comparison = [];
+let comparisonOpen = false;
+let comparisonFocus = false;
 const queries = { lessons: '', tests: '', dictionary: '', universities: '' };
 const subjects = { lessons: '', tests: '', dictionary: '' };
 const quizzes = new Map();
@@ -293,7 +296,7 @@ function dictionaryResults() {
 function views() {
   return universityViews({
     lang, query: queries.universities, filters, mode: catalogMode, page: catalogPage,
-    context: { heading, esc, date, empty }
+    comparison, comparisonOpen, context: { heading, esc, date, empty }
   });
 }
 
@@ -397,6 +400,8 @@ function refreshResults() {
   const content = route.page === 'dictionary' ? dictionaryResults() :
     route.page === 'universities' ? views().results() : lessonResults(route.page);
   results.innerHTML = content;
+  const reset = main.querySelector('[data-action="reset-filters"]');
+  if (reset) reset.hidden = !queries.universities && !Object.values(filters).some(Boolean);
   announce(results.querySelector('.result-count, .empty strong')?.textContent ||
     count(results.querySelectorAll('.tile').length, route.page === 'tests' ? 'testCount' : 'lessonCount'));
 }
@@ -408,7 +413,11 @@ function routeChanged() {
   feedback = '';
   render();
   window.scrollTo(0, 0);
-  focusMain();
+  if (comparisonFocus && route.page === 'universities' && !route.id) {
+    comparisonFocus = false;
+    focusMain('#comparison-heading');
+    main.querySelector('#comparison-heading')?.scrollIntoView({ block: 'start' });
+  } else focusMain();
 }
 
 function reRenderAccountPage() {
@@ -532,16 +541,59 @@ document.addEventListener('click', event => {
     renderHeader();
     focusMain();
   }
-  const { language, subject, direction: selectedDirection, action: name, catalogMode: mode, catalogPage: page, catalogUniversity } = trigger.dataset;
-  if (catalogUniversity) {
-    for (const key of Object.keys(filters)) delete filters[key];
-    filters.university = catalogUniversity;
+  const { language, subject, direction: selectedDirection, action: name, catalogMode: mode, catalogPage: page, catalogUniversity, compareProgram } = trigger.dataset;
+  if (compareProgram) {
+    const previous = comparison;
+    const sourceRegion = trigger.closest('#comparison') ? '#comparison' : route.id ? '.catalog-facts' : '#results';
+    comparison = toggleComparison(programs, comparison, compareProgram);
+    if (comparison.length < 2) comparisonOpen = false;
+    if (route.id) render();
+    else {
+      const area = main.querySelector('#comparison');
+      if (area) area.innerHTML = views().comparisonBox();
+      refreshResults();
+    }
+    const target = main.querySelector(`${sourceRegion} [data-compare-program="${compareProgram}"]`);
+    if (target) target.focus({ preventScroll: true });
+    else if (main.querySelector('#comparison-heading')) focusMain('#comparison-heading');
+    else (main.querySelector('[data-query="universities"]') || main.querySelector('.catalog-facts [data-compare-program]'))?.focus({ preventScroll: true });
+    announce(`${t(comparison.includes(compareProgram) ? 'compareAdded' : previous.includes(compareProgram) ? 'compareRemoved' : 'compareLimit')} · ${comparison.length}/3`);
+  } else if (name === 'compare-clear') {
+    comparison = [];
+    comparisonOpen = false;
+    if (route.id) {
+      render();
+      main.querySelector('[data-compare-program]')?.focus();
+    } else {
+      const area = main.querySelector('#comparison');
+      if (area) area.innerHTML = views().comparisonBox();
+      refreshResults();
+      main.querySelector('[data-query="universities"]')?.focus();
+    }
+    announce(t('compareCleared'));
+  } else if (name === 'compare-open') {
+    if (comparison.length < 2) return;
+    if (route.id) {
+      catalogMode = 'programs';
+      filters = normalizeCatalogFilters(programs, filters, catalogMode);
+      comparisonOpen = true;
+      comparisonFocus = true;
+      location.hash = '#/universities';
+    } else {
+      comparisonOpen = !comparisonOpen;
+      const area = main.querySelector('#comparison');
+      if (area) area.innerHTML = views().comparisonBox();
+      main.querySelector('[data-action="compare-open"]')?.focus();
+    }
+  } else if (catalogUniversity) {
+    filters = { university: catalogUniversity };
     queries.universities = '';
     catalogMode = 'programs';
     catalogPage = 0;
     location.hash = '#/universities';
   } else if (mode) {
     catalogMode = mode;
+    filters = normalizeCatalogFilters(programs, filters, mode);
     catalogPage = 0;
     render();
     main.querySelector(`[data-catalog-mode="${mode}"]`).focus();
@@ -571,7 +623,7 @@ document.addEventListener('click', event => {
     renderHeader();
     header.querySelector('.mobile-toggle').focus();
   } else if (name === 'reset-filters') {
-    for (const key of Object.keys(filters)) delete filters[key];
+    filters = {};
     queries.universities = '';
     catalogPage = 0;
     render();
@@ -610,14 +662,12 @@ main.addEventListener('input', event => {
 main.addEventListener('change', event => {
   const { filter } = event.target.dataset;
   if (filter) {
-    filters[filter] = event.target.value;
-    if (filter === 'university' && faculties[filters.faculty]?.university !== filters.university) {
-      delete filters.faculty;
-    }
+    filters = normalizeCatalogFilters(programs, { ...filters, [filter]: event.target.value }, catalogMode);
     catalogPage = 0;
-    if (filter === 'university') {
+    if (filter === 'university' || filter === 'faculty') {
       render();
-      main.querySelector('[data-filter="university"]').focus();
+      (main.querySelector(`[data-filter="${filter}"]`) || main.querySelector('[data-filter="university"]'))?.focus();
+      announce(main.querySelector('.result-count, .empty strong')?.textContent || '');
     } else {
       refreshResults();
     }
