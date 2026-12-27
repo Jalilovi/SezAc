@@ -36,7 +36,10 @@ const practiceSession = new Map();
 const arrival = new URL(window.location.href);
 const signatureArrival = arrival.href;
 const continuity = readSezAcContinuity(arrival);
-if (continuity) {
+// The marker is one-time navigation metadata, not an identity or preference.
+// Remove its fields even when the receiver rejects the contract; unrelated
+// query values (including the existing OAuth callback) are not consumed.
+if (arrival.searchParams.has('continuity')) {
   arrival.searchParams.delete('continuity');
   arrival.searchParams.delete('lang');
   history.replaceState(history.state, '', arrival);
