@@ -6,6 +6,7 @@ import { lessons, reviews } from './lessons.js';
 import { faculties, universities, programs, words } from './catalog.js';
 import { syllabus } from './syllabus-data.js';
 import { universityViews } from './university-view.js';
+import { learningEvidence, learningProgress, rememberPractice } from './learning-progress.js';
 import { icon } from './icons.js';
 import { includesQuery, normalizeCatalogFilters, parseRoute, score, searchWords, toggleComparison } from './model.js';
 import { accountConfigured, googleSignIn, openAccount, readStudent, recordAttempt, setBookmark, signOut } from './account.js';
@@ -31,6 +32,7 @@ let comparisonFocus = false;
 const queries = { lessons: '', tests: '', dictionary: '', universities: '' };
 const subjects = { lessons: '', tests: '', dictionary: '' };
 const quizzes = new Map();
+const practiceSession = new Map();
 const arrival = new URL(window.location.href);
 const signatureArrival = arrival.href;
 const continuity = readSezAcContinuity(arrival);
@@ -102,7 +104,7 @@ function empty(detail, title = 'noResults') {
 
 function renderHeader() {
   const sectionNames = ['home', ...sections.map(([name]) => name)];
-  const active = route.page === 'quiz' ? 'tests' : route.page;
+  const active = route.page === 'quiz' ? 'tests' : route.page === 'path' ? 'lessons' : route.page;
   header.innerHTML = `<div class="shell header-inner">
     <a class="brand" href="#/" aria-label="SezAc — ${t('home')}"><img src="./assets/logo.svg" width="42" height="42" alt=""><span>SezAc<span>.</span></span></a>
     <nav id="primary-nav" class="${mobileOpen ? 'expanded' : ''}" aria-label="${t('nav')}">
@@ -129,7 +131,7 @@ function home() {
       <p class="hero-label">${t('heroLabel')}</p>
       <h1>${t('heroFirst')}<br><span>${t('heroLast')}</span></h1>
       <p class="hero-description">${t('description')}</p>
-      <div class="actions">${link('lessons', 'start', 'button hero-button')}${link('universities', 'discover', 'button hero-secondary')}</div>
+      <div class="actions">${link('path', 'start', 'button hero-button')}${link('universities', 'discover', 'button hero-secondary')}</div>
     </div>
   </section>
   <section class="resource-section">
@@ -139,7 +141,7 @@ function home() {
         <span class="card-top"><span class="symbol ${color}">${icon(symbol, 25)}</span><span class="card-count">${count(size, unit)}</span></span>
         <h3>${t(key)}</h3><p>${t(key + 'Blurb')}</p>
       </a>`).join('')}</div>
-    <div class="actions learning-links">${link('syllabus', 'studyGuide', 'button')}${link('panel', 'progress', 'button')}</div>
+    <div class="actions learning-links">${link('path', 'learningPath', 'button')}${link('syllabus', 'studyGuide', 'button')}${link('panel', 'progress', 'button')}</div>
   </section>
   ${examHandoff()}`;
 }
@@ -153,7 +155,7 @@ function searchField(page, key) {
 function lessonList(page) {
   return `${heading(t(page), t(page + 'Blurb'))}
     <div class="list-toolbar">${searchField(page, 'searchLessons')}
-      ${link('syllabus', 'studyGuide', 'button')}
+      <div class="actions">${link('path','learningPath','button')}${link('syllabus', 'studyGuide', 'button')}</div>
     </div>
     <div class="chips learning-filters" role="group" aria-label="${t('topics')}">
       ${['', ...subjectsAvailable].map(subject => `<button type="button" data-subject="${subject}" aria-pressed="${subjects[page] === subject}">${t(subject || 'all')}</button>`).join('')}
@@ -175,6 +177,45 @@ function lessonResults(page) {
         ${link(page === 'tests' ? 'quiz' : 'lessons', page === 'tests' ? 'beginTest' : 'openLesson', 'text-link', item.id)}
       </div>
     </article>`).join('')}</div>`;
+}
+
+function learningPath() {
+  const progress = learningProgress(lessons, learningEvidence(user?.id, student.attempts, practiceSession));
+  const next = progress.next;
+  const statusKey = state => ({notRecorded:'learningNoResult', allCorrect:'learningFull', needsReview:'learningReview'})[state];
+  const labelTopic = topic => `<span class="path-status path-status--${topic.state}" data-topic-state="${topic.state}">${t(statusKey(topic.state))}${topic.latest ? ` · ${topic.latest.score}/${topic.latest.total}` : ''}</span>`;
+  const practiceLink = topic => topic.latest ? `<button class="button path-practice" type="button" data-path-practice="${esc(topic.lesson.id)}" aria-label="${t('learningPracticeAgain')}: ${esc(l(topic.lesson.title))}">${t('learningPracticeAgain')}</button>`
+    : `<a class="button path-practice" href="${href('quiz',topic.lesson.id)}" aria-label="${t('beginTest')}: ${esc(l(topic.lesson.title))}">${t('beginTest')}</a>`;
+  const lessonLink = (topic, cls='button') => `<a class="${cls}" href="${href('lessons',topic.lesson.id)}" aria-label="${t('openLesson')}: ${esc(l(topic.lesson.title))}">${t('openLesson')}</a>`;
+  return `${heading(t('learningPath'), t('learningPathIntro'))}
+    <div class="learning-path-tools actions">${link('lessons','backLessons','button')}${link('dictionary','dictionary','button')}${link('syllabus','studyGuide','button')}</div>
+    <section class="path-summary" aria-labelledby="path-summary-title">
+      <h2 id="path-summary-title">${t('progress')}</h2>
+      <div class="path-metrics">
+        <div><span>${t('learningTopicAttempts')}</span><strong data-progress-attempted>${progress.attempted}/${progress.total}</strong></div>
+        <div><span>${t('learningFull')}</span><strong data-progress-full>${progress.allCorrect}</strong></div>
+        <div><span>${t('learningReview')}</span><strong data-progress-review>${progress.needsReview}</strong></div>
+      </div>
+      <progress aria-label="${t('learningTopicAttempts')}" value="${progress.attempted}" max="${progress.total}"></progress>
+      <p class="path-note">${t('learningEvidenceNote')}</p>
+      <p class="path-note">${t(user ? 'learningAccountNote' : 'learningSessionNote')}</p>
+      ${user ? message(dataState, dataState === 'dataError' ? 'error' : '') : ''}
+    </section>
+    <section class="path-next" aria-labelledby="path-next-heading">
+      <div class="path-next-copy"><p class="path-kicker">${t(next?.state === 'needsReview' ? 'learningSuggestedReview' : 'learningNext')}</p>
+      ${next ? `<h2 id="path-next-heading">${esc(l(next.lesson.title))}</h2><p>${esc(l(next.lesson.summary))}</p>${labelTopic(next)}` :
+        `<h2 id="path-next-heading">${t('learningAllDone')}</h2>`}</div>
+      ${next ? `<div class="actions">${lessonLink(next,'button primary')}${practiceLink(next)}</div>` : ''}
+    </section>
+    <section class="path-unit-section" aria-labelledby="path-unit-heading"><h2 id="path-unit-heading">${t('learningUnit')}</h2>
+      <div class="path-units">${progress.units.map(unit => `<details class="path-unit" data-path-unit="${esc(unit.subject)}" ${next?.lesson.subject === unit.subject ? 'open' : ''}>
+        <summary><span>${t(unit.subject)}</span><span class="tag">${unit.attempted}/${unit.total} · ${t('learningTopicAttempts')}</span></summary>
+        <ul class="path-topics">${unit.topics.map(topic => `<li data-path-topic="${esc(topic.lesson.id)}">
+          <div><a class="text-link" href="${href('lessons',topic.lesson.id)}">${esc(l(topic.lesson.title))}</a>${labelTopic(topic)}</div>
+          <div class="actions">${lessonLink(topic)}${practiceLink(topic)}</div>
+        </li>`).join('')}</ul>
+      </details>`).join('')}</div>
+    </section>`;
 }
 
 function studyGuidePage() {
@@ -246,7 +287,7 @@ function quizResult(lesson, quiz) {
     <div class="score-card">
       <div class="score-value">${result.score}<span> / ${total}</span></div>
       <div class="score-info"><span>${result.score} ${t('correct')}</span><span>${total - result.score} ${t('incorrect')}</span></div>
-      <div class="actions">${action('quiz-retry', 'retry', 'button primary')}${link('tests', 'tests')}</div>
+      <div class="actions">${action('quiz-retry', 'retry', 'button primary')}${link('path','learningPath')}${link('tests', 'tests')}</div>
       ${result.saving ? message('saving') : ''}
       ${result.saved ? message('savedAttempt', 'success') : ''}
       ${result.error && user?.id === result.owner ? message('dataError', 'error') + action('save-attempt', 'saveAttempt') : ''}
@@ -354,6 +395,7 @@ function pageContent() {
   switch (route.page) {
     case 'home': return home();
     case 'lessons': return route.id ? lessonDetail(lesson) : lessonList('lessons');
+    case 'path': return learningPath();
     case 'tests': return lessonList('tests');
     case 'quiz': return quizPage(lesson);
     case 'dictionary': return dictionary();
@@ -421,7 +463,18 @@ function routeChanged() {
 }
 
 function reRenderAccountPage() {
-  if (route.page === 'panel' || route.page === 'quiz' || (route.page === 'universities' && route.id)) render();
+  if (route.page === 'path') {
+    const expanded = [...main.querySelectorAll('[data-path-unit][open]')].map(unit => unit.dataset.pathUnit);
+    const active = document.activeElement;
+    const focusKey = active?.getAttribute('data-path-practice');
+    const focusHref = active?.closest('.path-units') ? active.getAttribute('href') : null;
+    render();
+    for (const unit of main.querySelectorAll('[data-path-unit]')) {
+      if (expanded.includes(unit.dataset.pathUnit)) unit.open = true;
+    }
+    if (focusKey) main.querySelector(`[data-path-practice="${focusKey}"]`)?.focus({preventScroll:true});
+    else if (focusHref) [...main.querySelectorAll('.path-units a')].find(a => a.getAttribute('href') === focusHref)?.focus({preventScroll:true});
+  } else if (route.page === 'panel' || route.page === 'quiz' || (route.page === 'universities' && route.id)) render();
   else renderHeader();
 }
 
@@ -445,6 +498,9 @@ async function loadStudent() {
 function setUser(next) {
   if (user?.id === next?.id) return;
   requestNumber++;
+  // An earlier authenticated user's answers must never be resumed by the
+  // next user. Anonymous-to-account navigation keeps its existing behavior.
+  if (user && user.id !== next?.id) quizzes.clear();
   student = { attempts: [], saved: new Set() };
   dataState = '';
   user = next;
@@ -542,7 +598,16 @@ document.addEventListener('click', event => {
     focusMain();
   }
   const { language, subject, direction: selectedDirection, action: name, catalogMode: mode, catalogPage: page, catalogUniversity, compareProgram } = trigger.dataset;
-  if (compareProgram) {
+  if (trigger.dataset.pathPractice) {
+    const lessonId = trigger.dataset.pathPractice;
+    const lesson = lessons.find(item => item.id === lessonId);
+    if (!lesson) return;
+    const previous = quizzes.get(lessonId)?.result;
+    // Keep a result with pending/failed account saving available rather than
+    // silently deleting the student's chance to retry the save.
+    if (previous && !previous.saving && !previous.error) quizzes.delete(lessonId);
+    location.hash = href('quiz',lessonId);
+  } else if (compareProgram) {
     const previous = comparison;
     const sourceRegion = trigger.closest('#comparison') ? '#comparison' : route.id ? '.catalog-facts' : '#results';
     comparison = toggleComparison(programs, comparison, compareProgram);
@@ -597,6 +662,7 @@ document.addEventListener('click', event => {
     catalogPage = 0;
     render();
     main.querySelector(`[data-catalog-mode="${mode}"]`).focus();
+    announce(main.querySelector('.result-count, .empty strong')?.textContent || '');
   } else if (page !== undefined) {
     catalogPage = Math.max(0, Number(page));
     refreshResults();
@@ -628,6 +694,7 @@ document.addEventListener('click', event => {
     catalogPage = 0;
     render();
     main.querySelector('[data-query="universities"]').focus();
+    announce(main.querySelector('.result-count, .empty strong')?.textContent || '');
   } else if (name === 'quiz-back' || name === 'quiz-retry' || name === 'save-attempt') {
     const lesson = (route.page === 'quiz' ? allTests : lessons).find(item => item.id === route.id);
     if (name === 'save-attempt') return void persistQuiz(lesson, getQuiz(lesson).result);
@@ -698,6 +765,7 @@ main.addEventListener('submit', event => {
     focusMain('legend');
   } else {
     quiz.result = { id: crypto.randomUUID(), score: score(lesson.questions, quiz.answers), owner: user?.id };
+    rememberPractice(practiceSession, user?.id, lesson, quiz.result, new Date().toISOString());
     render();
     void persistQuiz(lesson, quiz.result);
     window.scrollTo(0, 0);

@@ -11,6 +11,7 @@ const catalogText = {
   compareAdd: pair('Müqayisə üçün seç', 'შედარებისთვის არჩევა'),
   compareRemove: pair('Müqayisədən çıxar', 'შედარებიდან ამოღება'),
   compareSelected: pair('Müqayisə üçün seçilənlər', 'შედარებისთვის არჩეული'),
+  compareScroll: pair('Bütün sütunları görmək üçün cədvəli yana sürüşdürə bilərsən.', 'ყველა სვეტის სანახავად ცხრილი შეგიძლია გვერდით გადააცურო.'),
   compareHide: pair('Müqayisəni gizlət', 'შედარების დამალვა'),
   compareClear: pair('Seçimi təmizlə', 'არჩევანის გასუფთავება'),
   compareNote: pair('2–3 proqram seç. Qəbul məlumatları 2026-cı ilin əsas bələdçisinə aiddir; boş məlumat pulsuz təhsil və ya sıfır demək deyil.', 'აირჩიე 2–3 პროგრამა. მიღების მონაცემები 2026 წლის ძირითად ცნობარს ეხება; არმითითებული მონაცემი არ ნიშნავს უფასო სწავლას ან ნულს.'),
@@ -143,7 +144,7 @@ export function universityViews({ lang, query, filters, mode, page, comparison =
       const exams = program.exams.filter(exam => Boolean(exam[2]) === optional);
       return exams.length ? `<ul>${exams.map(([name,minimum,,languages]) => `<li>${label(name)}${languages?.length ? ' (' + languages.map(label).join(', ') + ')' : ''}${minimum ? ': %' + esc(minimum) + ' ' + t('over') : ''}</li>`).join('')}</ul>` : '—';
     }
-    return `<div id="comparison-table" class="comparison-scroll" role="region" aria-label="${t('compare')}" tabindex="0">
+    return `<p class="comparison-hint">${t('compareScroll')}</p><div id="comparison-table" class="comparison-scroll" role="region" aria-label="${t('compare')}" tabindex="0">
       <table class="comparison-table"><caption>${t('compare')}</caption>
       <thead><tr><th scope="col">${t('compare')}</th>${picked.map(program => `<th scope="col"><a class="text-link" href="${path(program.id)}">${val(program.title)}</a></th>`).join('')}</tr></thead>
       <tbody>${rows.map(([key,render]) => `<tr><th scope="row">${t(key)}</th>${picked.map(program => `<td>${render(program)}</td>`).join('')}</tr>`).join('')}</tbody></table>

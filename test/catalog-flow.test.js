@@ -16,12 +16,17 @@ const view = options => universityViews({
 test('catalog accepts multilingual and multi-field queries independent of interface language', () => {
   for (const locale of ['az', 'ka']) {
     assert.ok(!searchPrograms(programs,'Бatumi',{},locale).some(p => p.id === 'bsu-finance'));
-    for (const query of ['Batumi MALİYYƏ', 'ფინანსები ბათუმი', '1140135 maliyyə', 'maliyyə bakalavriat']) {
+    for (const query of ['Batumi MALİYYƏ', 'MALIYYƏ Batumi', 'ფინანსები ბათუმი', 'ბათუმი ფინანსები', '1140135 maliyyə', 'maliyyə bakalavriat']) {
       assert.ok(searchPrograms(programs,query,{},locale).some(p => p.id === 'bsu-finance'),query);
     }
     assert.ok(searchUniversity(universities.u_114,'Batumi universitet',locale));
     assert.equal(matchesCatalogQuery(['two words','third'], 'words third', locale), true);
     assert.equal(matchesCatalogQuery(['two words','third'], 'words nonexistent', locale), false);
+    assert.ok(matchesCatalogQuery(['İnformatika'], 'informatika', locale));
+    assert.ok(matchesCatalogQuery(['İnformatika'], 'INFORMATIKA', locale));
+    assert.ok(matchesCatalogQuery(['Iğdır'], 'ığdır', locale));
+    assert.ok(matchesCatalogQuery(['Məlumat'], 'MƏLUMAT', locale));
+    assert.equal(matchesCatalogQuery(['İnformatika'], 'ınformatika', locale), false);
   }
 });
 

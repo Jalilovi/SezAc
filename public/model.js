@@ -28,9 +28,13 @@ export function matchesCatalogQuery(values, query, language) {
   // normalization, so a user's current interface language doesn't hide records.
   const locales = [...new Set([language, 'az', 'ka'])];
   const joined = values.filter(value => typeof value === 'string').join('\u0000');
-  const haystacks = locales.map(locale => normalize(joined, locale));
+  // Non-AZ lowercase of capital İ can contain a combining dot. Treat it as i
+  // in the alternate English-style search path, without collapsing explicit ı.
+  const fold = (value, locale) => locale === 'az' ? normalize(value, locale)
+    : normalize(value, locale).replace(/i\u0307/g, 'i');
+  const haystacks = locales.map(locale => fold(joined, locale));
   return tokens.every(token => locales.some((locale, index) =>
-    haystacks[index].includes(normalize(token, locale))));
+    haystacks[index].includes(fold(token, locale))));
 }
 
 function institutionSearchValues(university, includeCities = true) {
@@ -91,7 +95,7 @@ export function score(questions, answers) {
 
 export function parseRoute(hash) {
   const [page, id, extra] = hash.replace(/^#\/?/, '').split('/');
-  if (!extra && !id && ['', 'lessons', 'tests', 'dictionary', 'universities', 'syllabus', 'panel'].includes(page)) {
+  if (!extra && !id && ['', 'lessons', 'path', 'tests', 'dictionary', 'universities', 'syllabus', 'panel'].includes(page)) {
     return { page: page || 'home' };
   }
   if (!extra && /^[a-z0-9_-]+$/.test(id || '') && ['lessons', 'universities', 'quiz'].includes(page)) {
