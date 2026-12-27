@@ -8,6 +8,8 @@ const catalogText = {
   findFaculty: pair('Fakültə, məktəb və ya universitet adı', 'ფაკულტეტის, სკოლის ან უნივერსიტეტის სახელი'),
   findProgram: pair('Proqram, şəhər və ya NAEC kodu', 'პროგრამა, ქალაქი ან NAEC-ის კოდი'),
   compare: pair('Müqayisə et', 'შეადარე'),
+  compareTitle: pair('Proqramların müqayisəsi', 'პროგრამების შედარება'),
+  compareField: pair('Göstərici', 'მაჩვენებელი'),
   compareAdd: pair('Müqayisə üçün seç', 'შედარებისთვის არჩევა'),
   compareRemove: pair('Müqayisədən çıxar', 'შედარებიდან ამოღება'),
   compareSelected: pair('Müqayisə üçün seçilənlər', 'შედარებისთვის არჩეული'),
@@ -145,9 +147,9 @@ export function universityViews({ lang, query, filters, mode, page, comparison =
       const exams = program.exams.filter(exam => Boolean(exam[2]) === optional);
       return exams.length ? `<ul>${exams.map(([name,minimum,,languages]) => `<li>${label(name)}${languages?.length ? ' (' + languages.map(label).join(', ') + ')' : ''}${minimum ? ': %' + esc(minimum) + ' ' + t('over') : ''}</li>`).join('')}</ul>` : t(optional ? 'noAlternative' : 'unknown');
     }
-    return `<p class="comparison-hint">${t('compareScroll')}</p><div id="comparison-table" class="comparison-scroll" role="region" aria-label="${t('compare')}" tabindex="0">
-      <table class="comparison-table"><caption>${t('compare')}</caption>
-      <thead><tr><th scope="col">${t('compare')}</th>${picked.map(program => `<th scope="col"><a class="text-link" href="${path(program.id)}">${val(program.title)}</a></th>`).join('')}</tr></thead>
+    return `<p class="comparison-hint">${t('compareScroll')}</p><div id="comparison-table" class="comparison-scroll" role="region" aria-label="${t('compareTitle')}" tabindex="0">
+      <table class="comparison-table"><caption>${t('compareTitle')}</caption>
+      <thead><tr><th scope="col">${t('compareField')}</th>${picked.map(program => `<th scope="col"><a class="text-link" href="${path(program.id)}">${val(program.title)}</a></th>`).join('')}</tr></thead>
       <tbody>${rows.map(([key,render]) => `<tr><th scope="row">${t(key)}</th>${picked.map(program => `<td>${render(program)}</td>`).join('')}</tr>`).join('')}</tbody></table>
       </div>`;
   }

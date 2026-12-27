@@ -187,8 +187,8 @@ function learningPath() {
   const next = progress.next;
   const statusKey = state => ({notRecorded:'learningNoResult', allCorrect:'learningFull', needsReview:'learningReview'})[state];
   const labelTopic = topic => `<span class="path-status path-status--${topic.state}" data-topic-state="${topic.state}">${t(statusKey(topic.state))}${topic.latest ? ` · ${topic.latest.score}/${topic.latest.total}` : ''}</span>`;
-  const practiceLink = topic => topic.latest ? `<button class="button path-practice" type="button" data-path-practice="${esc(topic.lesson.id)}" aria-label="${t('learningPracticeAgain')}: ${esc(l(topic.lesson.title))}">${t('learningPracticeAgain')}</button>`
-    : `<a class="button path-practice" href="${href('quiz',topic.lesson.id)}" aria-label="${t('beginTest')}: ${esc(l(topic.lesson.title))}">${t('beginTest')}</a>`;
+  const practiceLink = (topic, primary = false) => topic.latest ? `<button class="button path-practice${primary ? ' primary' : ''}" type="button" data-path-practice="${esc(topic.lesson.id)}" aria-label="${t('learningPracticeAgain')}: ${esc(l(topic.lesson.title))}">${t('learningPracticeAgain')}</button>`
+    : `<a class="button path-practice${primary ? ' primary' : ''}" href="${href('quiz',topic.lesson.id)}" aria-label="${t('beginTest')}: ${esc(l(topic.lesson.title))}">${t('beginTest')}</a>`;
   const lessonLink = (topic, cls='button') => `<a class="${cls}" href="${href('lessons',topic.lesson.id)}" aria-label="${t('openLesson')}: ${esc(l(topic.lesson.title))}">${t('openLesson')}</a>`;
   return `${heading(t('learningPath'), t('learningPathIntro'))}
     <div class="learning-path-tools actions">${link('lessons','backLessons','button')}${link('dictionary','dictionary','button')}${link('syllabus','studyGuide','button')}</div>
@@ -197,7 +197,7 @@ function learningPath() {
       <div class="path-metrics">
         <div><span>${t('learningTopicAttempts')}</span><strong data-progress-attempted>${progress.attempted}/${progress.total}</strong></div>
         <div><span>${t('learningFull')}</span><strong data-progress-full>${progress.allCorrect}</strong></div>
-        <div><span>${t('learningReview')}</span><strong data-progress-review>${progress.needsReview}</strong></div>
+        <div><span>${t('learningReviewCount')}</span><strong data-progress-review>${progress.needsReview}</strong></div>
       </div>
       <progress aria-label="${t('learningTopicAttempts')}" value="${progress.attempted}" max="${progress.total}"></progress>
       <p class="path-note">${t('learningEvidenceNote')}</p>
@@ -205,17 +205,18 @@ function learningPath() {
       ${user ? message(dataState, dataState === 'dataError' ? 'error' : '') : ''}
     </section>
     <section class="path-next" aria-labelledby="path-next-heading">
-      <div class="path-next-copy"><p class="path-kicker">${t(next?.state === 'needsReview' ? 'learningSuggestedReview' : 'learningNext')}</p>
+      <div class="path-next-copy"><p class="path-kicker">${t(next?.state === 'needsReview' ? 'learningSuggestedReview' : next ? 'learningNext' : 'progress')}</p>
       ${next ? `<h2 id="path-next-heading">${esc(l(next.lesson.title))}</h2><p>${esc(l(next.lesson.summary))}</p>${labelTopic(next)}` :
         `<h2 id="path-next-heading">${t('learningAllDone')}</h2>`}</div>
-      ${next ? `<div class="actions">${lessonLink(next,'button primary')}${practiceLink(next)}</div>` : ''}
+      ${next ? `<div class="actions">${next.state === 'needsReview' ? practiceLink(next,true) + lessonLink(next) : lessonLink(next,'button primary') + practiceLink(next)}</div>` : ''}
     </section>
     <section class="path-unit-section" aria-labelledby="path-unit-heading"><h2 id="path-unit-heading">${t('learningUnit')}</h2>
-      <div class="path-units">${progress.units.map(unit => `<details class="path-unit" data-path-unit="${esc(unit.subject)}" ${next?.lesson.subject === unit.subject ? 'open' : ''}>
-        <summary><span>${t(unit.subject)}</span><span class="tag">${unit.attempted}/${unit.total} · ${t('learningTopicAttempts')}</span></summary>
+      <p class="path-note">${t('learningUnitNote')}</p>
+      <div class="path-units">${progress.units.map(unit => `<details class="path-unit" data-path-unit="${esc(unit.subject)}">
+        <summary><span>${t(unit.subject)}</span><span class="tag" aria-label="${t('learningTopicAttempts')}: ${unit.attempted}/${unit.total}">${unit.attempted}/${unit.total}</span></summary>
         <ul class="path-topics">${unit.topics.map(topic => `<li data-path-topic="${esc(topic.lesson.id)}">
           <div><a class="text-link" href="${href('lessons',topic.lesson.id)}">${esc(l(topic.lesson.title))}</a>${labelTopic(topic)}</div>
-          <div class="actions">${lessonLink(topic)}${practiceLink(topic)}</div>
+          <div class="actions">${practiceLink(topic)}</div>
         </li>`).join('')}</ul>
       </details>`).join('')}</div>
     </section>`;
