@@ -1,6 +1,7 @@
 import { startSignature } from './signature.js';
 import { readSezAcContinuity } from './core/v1/continuity.js';
 import { copy } from './i18n.js';
+import { ipsDestinations } from './product-links.js';
 import { lessons, reviews } from './lessons.js';
 import { faculties, universities, programs, words } from './catalog.js';
 import { syllabus } from './syllabus-data.js';
@@ -69,6 +70,17 @@ function link(page, key, classes = 'button', id) {
   return `<a class="${classes}" href="${href(page, id)}">${t(key)}</a>`;
 }
 
+function ipsLink(destination, key, classes = 'button') {
+  return `<a class="${classes}" href="${ipsDestinations[destination]}" rel="noreferrer">${t(key)}</a>`;
+}
+
+function examHandoff() {
+  return `<section class="exam-handoff" aria-labelledby="exam-handoff-title">
+    <div><h2 id="exam-handoff-title">${t('ipsTitle')}</h2><p>${t('ipsBlurb')}</p></div>
+    <div class="actions">${ipsLink('quizzes', 'ipsQuizzes')}${ipsLink('exams', 'ipsPapers')}${ipsLink('simulation', 'ipsSimulation')}</div>
+  </section>`;
+}
+
 function action(name, key, classes = 'button', disabled = false) {
   return `<button class="${classes}" type="button" data-action="${name}" ${disabled ? 'disabled' : ''}>${t(key)}</button>`;
 }
@@ -92,6 +104,7 @@ function renderHeader() {
     <a class="brand" href="#/" aria-label="SezAc — ${t('home')}"><img src="./assets/logo.svg" width="42" height="42" alt=""><span>SezAc<span>.</span></span></a>
     <nav id="primary-nav" class="${mobileOpen ? 'expanded' : ''}" aria-label="${t('nav')}">
       ${sectionNames.map(key => `<a href="${href(key)}" ${key === active ? 'aria-current="page"' : ''}>${t(key)}</a>`).join('')}
+      ${ipsLink('home', 'ipsNav', 'ips-nav-link')}
     </nav>
     <div class="header-actions">
       <div class="language" role="group" aria-label="${t('language')}">${icon('globe', 17)}
@@ -123,7 +136,9 @@ function home() {
         <span class="card-top"><span class="symbol ${color}">${icon(symbol, 25)}</span><span class="card-count">${count(size, unit)}</span></span>
         <h3>${t(key)}</h3><p>${t(key + 'Blurb')}</p>
       </a>`).join('')}</div>
-  </section>`;
+    <div class="actions learning-links">${link('syllabus', 'studyGuide', 'button')}${link('panel', 'progress', 'button')}</div>
+  </section>
+  ${examHandoff()}`;
 }
 
 function searchField(page, key) {
@@ -140,7 +155,8 @@ function lessonList(page) {
     <div class="chips learning-filters" role="group" aria-label="${t('topics')}">
       ${['', ...subjectsAvailable].map(subject => `<button type="button" data-subject="${subject}" aria-pressed="${subjects[page] === subject}">${t(subject || 'all')}</button>`).join('')}
     </div>
-    <div id="results">${lessonResults(page)}</div>`;
+    <div id="results">${lessonResults(page)}</div>
+    ${page === 'tests' ? examHandoff() : ''}`;
 }
 
 function lessonResults(page) {
@@ -161,6 +177,7 @@ function lessonResults(page) {
 function studyGuidePage() {
   return `${link('lessons', 'backLessons', 'back-link')}
     ${heading(t('studyGuide'), t('studyGuideIntro'))}
+    ${examHandoff()}
     <div class="syllabus-list">${syllabus.map(group => `<details class="reading-body">
       <summary>${esc(l(group.name))} <span class="tag">${group.topics.length} ${t('topics')}</span></summary>
       ${group.preparation ? `<p>${t('prepTrack')}</p>` : ''}

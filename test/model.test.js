@@ -142,3 +142,20 @@ test('new faculties link to the correct institutions and postgraduate entries ke
   assert.equal(postgrad.length, 4);
   assert.ok(postgrad.every(program => !program.page && !program.exams.length && program.creditSource));
 });
+
+test('product boundaries preserve learning routes and point exam work to IPS', async () => {
+  const { ipsDestinations } = await import('../public/product-links.js');
+  const { readFileSync } = await import('node:fs');
+  const page = readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  assert.deepEqual(ipsDestinations, {
+    home: 'https://ips.sezarlabs.com/#/practice',
+    quizzes: 'https://ips.sezarlabs.com/#/practice/naec/quizzes',
+    exams: 'https://ips.sezarlabs.com/#/practice/naec/exams',
+    simulation: 'https://ips.sezarlabs.com/#/practice/naec/simulation'
+  });
+  ['lessons', 'tests', 'dictionary', 'universities', 'syllabus', 'panel'].forEach(route => assert.deepEqual(parseRoute('#/'+route), {page: route}));
+  ['ipsNav', 'ipsTitle', 'ipsBlurb', 'ipsQuizzes', 'ipsPapers', 'ipsSimulation'].forEach(key => bilingual(copy[key]));
+  assert.match(page, /page === 'tests' \? examHandoff\(\) : ''/);
+  assert.match(page, /link\('syllabus', 'studyGuide'/);
+  assert.match(page, /link\('panel', 'progress'/);
+});
