@@ -487,3 +487,31 @@ progress::-moz-progress-bar { background: #3e7759; border-radius: 999px; }
   .wrong-review .choice {padding:.65rem .75rem;}
   .review-choice-label{margin-inline-start:1.75rem; flex:1 1 calc(100% - 1.75rem);}
 }
+
+/* Keep lesson actions comfortably tappable, including narrow mobile screens. */
+.tile-bottom > .text-link { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; padding-inline: .35rem; }
+.chips button { min-height: 44px; }
+@media (max-width: 570px) {
+  .header-inner .brand { min-height: 44px; }
+  .header-inner .account-link, .header-inner .mobile-toggle { width: 44px; height: 44px; min-height: 44px; }
+  .header-inner .language button { min-height: 44px; padding-block: 0; }
+}
+@media (max-width: 360px) {
+  .header-inner { gap: .35rem; }
+  .header-inner .brand { font-size: 1.35rem; gap: .3rem; }
+  .header-inner .brand img { width: 32px; height: 32px; }
+  .header-actions { gap: .22rem; }
+}
+
+/* Accessible touch targets preserve the compact header and separate lesson actions. */
+.language button {min-width:44px;min-height:44px;padding:0}
+.header-inner .brand,.footer-brand,.back-link {min-height:44px;min-width:44px}
+.back-link {display:inline-flex;align-items:center}
+@media (max-width:360px) {
+  .header-inner {gap:.22rem}
+  .header-inner .brand {font-size:1.30rem;gap:.25rem}
+  .header-actions {gap:.18rem}
+  .language {padding:2px;gap:1px}
+}
+
+.header-inner .account-link,.header-inner .mobile-toggle {min-width:44px;min-height:44px}

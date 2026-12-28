@@ -119,8 +119,8 @@ function renderHeader() {
     </nav>
     <div class="header-actions">
       <div class="language" role="group" aria-label="${t('language')}">${icon('globe', 17)}
-        <button type="button" data-language="az" aria-pressed="${lang === 'az'}" aria-label="Azərbaycanca" lang="az">AZ</button>
-        <button type="button" data-language="ka" aria-pressed="${lang === 'ka'}" aria-label="ქართული" lang="ka">KA</button>
+        <button type="button" data-language="az" aria-pressed="${lang === 'az'}" aria-label="AZ — Azərbaycanca" lang="az">AZ</button>
+        <button type="button" data-language="ka" aria-pressed="${lang === 'ka'}" aria-label="KA — ქართული" lang="ka">KA</button>
       </div>
       <a class="account-link" href="#/panel" aria-current="${route.page === 'panel' ? 'page' : 'false'}" aria-label="${t(user ? 'panel' : 'signIn')}">
         ${icon('user', 18)}<span>${t(user ? 'panel' : 'signIn')}</span>
