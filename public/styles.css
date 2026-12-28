@@ -449,3 +449,34 @@ progress::-moz-progress-bar { background: #3e7759; border-radius: 999px; }
 @media (prefers-reduced-motion: reduce) {
   #sezar-signature:not([hidden]) { display: none; }
 }
+
+/* Supplemental wrong-answer training uses the existing forest palette rather
+   than introducing an unrelated game view. No timers, animations or new data. */
+.wrong-review-callout {
+  display:flex; align-items:center; justify-content:space-between; gap:1rem 1.5rem; flex-wrap:wrap;
+  margin-top:1rem; border:1px solid #cedbc9; border-radius:var(--radius);
+  padding:clamp(.95rem,3vw,1.45rem); background:var(--surface);
+}
+.wrong-review-copy {flex:1 1 260px; min-width:0;}
+.wrong-review-copy h2 {font:700 clamp(1.25rem,2.8vw,1.55rem)/1.22 var(--serif); margin:.4rem 0;}
+.wrong-review-copy p, .wrong-review-evidence {color:var(--muted); font-size:.94rem;}
+.wrong-review-evidence {margin-block:.55rem 1rem;}
+.wrong-review-kicker {font-weight:650; color:var(--forest); margin-bottom:.25rem;}
+.wrong-review .choice {flex-wrap:wrap;}
+.wrong-review .choice input {flex:0 0 1.12rem;}
+.wrong-review .choice.review-right {background:#e1f0e4; border-color:#6c9c7b; color:#24563d;}
+.wrong-review .choice.review-wrong {background:#f9e8e3; border-color:#c9887d; color:#842a29;}
+.wrong-review .choice:has(:disabled) {cursor:default;}
+.review-choice-label {font-size:.82rem; font-weight:700; margin-inline-start:auto; overflow-wrap:anywhere;}
+.wrong-review-feedback {border-radius:10px; margin-top:1rem; padding:.85rem 1rem;}
+.wrong-review-feedback.right {background:#e1f0e4; color:#24563d;}
+.wrong-review-feedback.wrong {background:#f9e8e3; color:#842a29;}
+.wrong-review-feedback h2 {font-size:1.05rem; margin-bottom:.35rem;}
+.wrong-review .quiz-actions {justify-content:space-between; margin-top:1rem;}
+.wrong-review .quiz-actions button, .wrong-review-callout button {min-height:44px;}
+.wrong-review .button:disabled {cursor:not-allowed;}
+@media(max-width:555px){
+  .wrong-review-callout button,.wrong-review .quiz-actions button{width:100%;justify-content:center;}
+  .wrong-review .choice {padding:.65rem .75rem;}
+  .review-choice-label{margin-inline-start:1.75rem; flex:1 1 calc(100% - 1.75rem);}
+}

@@ -48,6 +48,10 @@ Ana sayfanın “Öyrənməyə başla” çağrısı artık `#/path` öğrenme y
 - Girişli kullanıcılar mevcut hesabın erişilebilir sonuçları ve bu oturumun tamamlanan pratiklerini; misafirler yalnız açık sayfa oturumunu görür. Tamamlanmış misafir sonuçları Google hesabına taşınmaz; oturum değişiminde önceki kimliğin yerel kanıtı silinir. Yeni veri tabanı tablosu, kullanıcı izleme veya yerel kalıcı kişisel kayıt eklenmedi.
 - Eski ders, sözlük, konu pratiği, katalog ve Core Continuity bağlantıları korunur; resmî sınav/deneme kaynağı IPS'dir.
 
+## Yanlış cevapları hedefleyen tekrar
+
+Tam bir konu veya genel tekrar sonucundan sonra, yalnız yanlış cevaplanan soruları yeniden çözme seçeneği gösterilir. Cevap kontrol edilene kadar çözüm görünmez; kontrolün ardından doğru seçenek ve mevcut iki dilli açıklama gösterilir. Tekrar sonucu yalnız açık sayfada görülür, asıl test puanını ve öğrenme yolu kanıtını değiştirmez, veritabanına yeni kayıt göndermez. Hesap sonucu kaydedilirken veya kaydetme hatası açıkken tam testi yenileme kilitlidir; böylece başarısız kaydı tekrar deneme hakkı korunur.
+
 ## Görsel varlıklar
 
 Marka çizimi [logo.svg](public/assets/logo.svg), küçük simge [favicon.svg](public/assets/favicon.svg) ve ana sayfa illüstrasyonu [caesar.webp](public/assets/caesar.webp) depodadır. Logo ve favicon özgün çizgilerdir. Ana sayfa WebP görseli yerleşik ImageGen aracıyla şu istemden üretildi:
