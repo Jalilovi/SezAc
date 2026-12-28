@@ -515,3 +515,22 @@ progress::-moz-progress-bar { background: #3e7759; border-radius: 999px; }
 }
 
 .header-inner .account-link,.header-inner .mobile-toggle {min-width:44px;min-height:44px}
+
+/* Narrow screens keep the first lesson visible; the complete filter group
+   is still available in a native, keyboard-accessible disclosure. */
+.lesson-filter-disclosure { display: none; }
+@media(max-width: 570px) {
+  .lesson-filters-desktop { display: none; }
+  .lesson-filter-disclosure { display: block; margin-bottom: 1rem; }
+  .lesson-filter-disclosure summary {
+    list-style: none; display: flex; align-items: center; justify-content: space-between;
+    gap: .65rem; min-height: 44px; padding: .55rem .85rem;
+    border: 1px solid #c5d2c6; border-radius: 12px; background: var(--surface);
+    color: var(--forest); font-size: .9rem; font-weight: 600; cursor: pointer;
+  }
+  .lesson-filter-disclosure summary::-webkit-details-marker { display: none; }
+  .lesson-filter-disclosure summary::marker { content: ''; }
+  .lesson-filter-disclosure summary strong { color: var(--muted); text-align: end; overflow-wrap: anywhere; }
+  .lesson-filter-disclosure[open] summary { background: #edf2e9; }
+  .lesson-filter-disclosure .learning-filters { margin: .65rem 0 .25rem; }
+}

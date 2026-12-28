@@ -159,13 +159,16 @@ function searchField(page, key) {
 }
 
 function lessonList(page) {
+  const subjectChips = ['', ...subjectsAvailable].map(subject => `<button type="button" data-subject="${subject}" aria-pressed="${subjects[page] === subject}">${t(subject || 'all')}</button>`).join('');
   return `${heading(t(page), t(page + 'Blurb'))}
     <div class="list-toolbar">${searchField(page, 'searchLessons')}
       <div class="actions">${link('path','learningPath','button')}${link('syllabus', 'studyGuide', 'button')}</div>
     </div>
-    <div class="chips learning-filters" role="group" aria-label="${t('topics')}">
-      ${['', ...subjectsAvailable].map(subject => `<button type="button" data-subject="${subject}" aria-pressed="${subjects[page] === subject}">${t(subject || 'all')}</button>`).join('')}
-    </div>
+    <div class="chips learning-filters lesson-filters-desktop" role="group" aria-label="${t('topics')}">${subjectChips}</div>
+    <details class="lesson-filter-disclosure">
+      <summary><span>${t('filters')}</span><strong data-current-subject>${t(subjects[page] || 'all')}</strong></summary>
+      <div class="chips learning-filters" role="group" aria-label="${t('topics')}">${subjectChips}</div>
+    </details>
     <div id="results">${lessonResults(page)}</div>
     ${page === 'tests' ? examHandoff() : ''}`;
 }
@@ -764,7 +767,14 @@ document.addEventListener('click', event => {
     header.querySelector(`[data-language="${lang}"]`).focus();
   } else if (subject !== undefined) {
     subjects[route.page] = subject;
-    for (const chip of main.querySelectorAll('[data-subject]')) chip.setAttribute('aria-pressed', String(chip === trigger));
+    for (const chip of main.querySelectorAll('[data-subject]')) chip.setAttribute('aria-pressed', String(chip.dataset.subject === subject));
+    const currentSubject = main.querySelector('[data-current-subject]');
+    if (currentSubject) currentSubject.textContent = t(subject || 'all');
+    const disclosure = trigger.closest('.lesson-filter-disclosure');
+    if (disclosure) {
+      disclosure.open = false;
+      disclosure.querySelector('summary')?.focus();
+    }
     refreshResults();
   } else if (selectedDirection) {
     if (selectedDirection === direction) return;
