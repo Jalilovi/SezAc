@@ -8,6 +8,7 @@ import { syllabus } from './syllabus-data.js';
 import { universityViews } from './university-view.js';
 import { clearPreviousPractice, learningEvidence, learningProgress, rememberPractice } from './learning-progress.js';
 import { icon } from './icons.js';
+import { missedIndexes, startWrongReview, chooseWrongReview, checkWrongReview, advanceWrongReview, wrongReviewScore } from './wrong-review.js';
 import { includesQuery, normalizeCatalogFilters, parseRoute, score, searchWords, toggleComparison } from './model.js';
 import { accountConfigured, googleSignIn, openAccount, readStudent, recordAttempt, setBookmark, signOut } from './account.js';
 
@@ -259,7 +260,7 @@ function quizPage(lesson) {
   const quiz = getQuiz(lesson);
   const { step, answers, result, validation } = quiz;
   const { questions } = lesson;
-  if (result) return quizResult(lesson, quiz);
+  if (result) return quiz.wrongReview?.resultId === result.id ? wrongReviewPage(lesson, quiz) : quizResult(lesson, quiz);
   const question = questions[step];
   return `<section class="reading">
     ${quizBackLink(lesson)}
@@ -285,17 +286,25 @@ function quizPage(lesson) {
 function quizResult(lesson, quiz) {
   const { answers, result } = quiz;
   const total = lesson.questions.length;
+  const wrongCount = missedIndexes(lesson.questions, answers).length;
+  const retryBlocked = result.saving || (result.error && user?.id === result.owner);
   return `<section class="reading">
     ${quizBackLink(lesson)}
     ${heading(t('result'), chapterTitle(lesson))}
     <div class="score-card">
       <div class="score-value">${result.score}<span> / ${total}</span></div>
       <div class="score-info"><span>${result.score} ${t('correct')}</span><span>${total - result.score} ${t('incorrect')}</span></div>
-      <div class="actions">${action('quiz-retry', 'retry', 'button primary')}${link('path','learningPath')}${link('tests', 'tests')}</div>
+      <div class="actions">${action('quiz-retry', 'retry', wrongCount ? 'button' : 'button primary', retryBlocked)}${link('path','learningPath')}${link('tests', 'tests')}</div>
+      ${retryBlocked ? `<p class="wrong-review-evidence">${t('wrongReviewLock')}</p>` : ''}
       ${result.saving ? message('saving') : ''}
       ${result.saved ? message('savedAttempt', 'success') : ''}
       ${result.error && user?.id === result.owner ? message('dataError', 'error') + action('save-attempt', 'saveAttempt') : ''}
     </div>
+    ${wrongCount ? `<section class="wrong-review-callout" aria-labelledby="wrong-review-callout-title">
+      <div class="wrong-review-copy"><span class="tag">${wrongCount} ${t('questions')}</span><h2 id="wrong-review-callout-title">${t('wrongReviewTitle')}</h2>
+      <p>${t('wrongReviewIntro')}</p></div>
+      ${action('wrong-review-start', 'wrongReviewStart', 'button primary')}
+    </section>` : ''}
     <h2 class="review-title">${t('review')}</h2>
     <div class="review">${lesson.questions.map((question, index) => {
       const correct = question.answer === answers[index];
@@ -306,6 +315,50 @@ function quizResult(lesson, quiz) {
         <p>${esc(l(question.explanation))}</p>
       </article>`;
     }).join('')}</div>
+  </section>`;
+}
+
+function wrongReviewPage(lesson, quiz) {
+  const state = quiz.wrongReview;
+  const total = state.indexes.length;
+  const back = action('wrong-review-exit','wrongReviewBack','button secondary');
+  if (state.complete) {
+    const correct = wrongReviewScore(state, lesson.questions);
+    return `<section class="reading wrong-review">
+      ${heading(t('wrongReviewDone'), chapterTitle(lesson))}
+      <div class="score-card"><p class="wrong-review-kicker">${t('wrongReviewTitle')}</p>
+        <div class="score-value">${correct}<span> / ${total}</span></div>
+        <div class="score-info"><span>${correct} ${t('correct')}</span><span>${total-correct} ${t('incorrect')}</span></div>
+        <p class="wrong-review-evidence">${t('wrongReviewNote')}</p>
+        <div class="actions">${back}${action('wrong-review-start','wrongReviewRepeat')}</div>
+      </div>
+    </section>`;
+  }
+  const originalIndex = state.indexes[state.step];
+  const question = lesson.questions[originalIndex];
+  const correct = state.checked && state.selected === question.answer;
+  return `<section class="reading wrong-review">
+    ${heading(t('wrongReviewTitle'), chapterTitle(lesson))}
+    <p class="wrong-review-evidence">${t('wrongReviewNote')}</p>
+    <form id="wrong-review-form" class="quiz-card">
+      <div class="quiz-progress"><span>${t('question')} ${state.step+1} / ${total}</span>
+        <progress aria-label="${t('progress')}" value="${state.step+1}" max="${total}"></progress></div>
+      <fieldset ${state.checked ? 'disabled' : ''}>
+        <legend>${esc(l(question.prompt))}</legend>
+        <div class="choices">${question.options.map((option,index) => {
+          const marker = state.checked ? index === question.answer ? ' review-right' : index === state.selected ? ' review-wrong' : '' : '';
+          return `<label class="choice${marker}"><input type="radio" name="review-answer" value="${index}" ${state.selected === index ? 'checked' : ''}>${esc(l(option))}
+          ${marker ? `<span class="review-choice-label">${t(index === question.answer ? 'right' : 'incorrect')}</span>` : ''}</label>`;
+        }).join('')}</div>
+      </fieldset>
+      ${state.checked ? `<section class="wrong-review-feedback ${correct ? 'right' : 'wrong'}" aria-labelledby="wrong-review-feedback-title" role="status">
+        <h2 id="wrong-review-feedback-title">${icon(correct ? 'check' : 'cross',20)} ${t(correct ? 'correct' : 'incorrect')}</h2>
+        <p><strong>${t('wrongReviewExplanation')}:</strong> ${esc(l(question.explanation))}</p>
+      </section>` : ''}
+      <div class="actions quiz-actions">${back}
+        <button class="button primary" type="submit" ${!state.checked && state.selected === null ? 'disabled' : ''}>${t(state.checked ? state.step+1 === total ? 'finish' : 'next' : 'wrongReviewCheck')}</button>
+      </div>
+    </form>
   </section>`;
 }
 
@@ -478,7 +531,8 @@ function reRenderAccountPage() {
     }
     if (focusKey) main.querySelector(`[data-path-practice="${focusKey}"]`)?.focus({preventScroll:true});
     else if (focusHref) [...main.querySelectorAll('.path-units a')].find(a => a.getAttribute('href') === focusHref)?.focus({preventScroll:true});
-  } else if (route.page === 'panel' || route.page === 'quiz' || (route.page === 'universities' && route.id)) render();
+  } else if (route.page === 'quiz' && quizzes.get(route.id)?.wrongReview) renderHeader();
+  else if (route.page === 'panel' || route.page === 'quiz' || (route.page === 'universities' && route.id)) render();
   else renderHeader();
 }
 
@@ -531,7 +585,8 @@ async function persistQuiz(lesson, result) {
   if (!user || user.id !== result.owner || result.saving || result.saved) return;
   result.saving = true;
   result.error = false;
-  const onResult = () => route.page === 'quiz' && route.id === lesson.id && getQuiz(lesson).result === result;
+  const onResult = () => route.page === 'quiz' && route.id === lesson.id &&
+    quizzes.get(lesson.id)?.result === result && !quizzes.get(lesson.id)?.wrongReview;
   if (onResult()) render();
   try {
     await recordAttempt(user.id, lesson, result);
@@ -702,10 +757,22 @@ document.addEventListener('click', event => {
     render();
     main.querySelector('[data-query="universities"]').focus();
     announce(main.querySelector('.result-count, .empty strong')?.textContent || '');
+  } else if (name === 'wrong-review-start' || name === 'wrong-review-exit') {
+    const lesson = allTests.find(item => item.id === route.id);
+    const quiz = lesson ? quizzes.get(lesson.id) : null;
+    if (!quiz?.result) return;
+    quiz.wrongReview = name === 'wrong-review-start' ? startWrongReview(lesson.questions, quiz.answers, quiz.result.id) : null;
+    render();
+    focusMain('h1');
+    window.scrollTo(0, 0);
   } else if (name === 'quiz-back' || name === 'quiz-retry' || name === 'save-attempt') {
     const lesson = (route.page === 'quiz' ? allTests : lessons).find(item => item.id === route.id);
     if (name === 'save-attempt') return void persistQuiz(lesson, getQuiz(lesson).result);
-    if (name === 'quiz-retry') quizzes.delete(lesson.id);
+    if (name === 'quiz-retry') {
+      const result = getQuiz(lesson).result;
+      if (result?.saving || (result?.error && user?.id === result.owner)) return;
+      quizzes.delete(lesson.id);
+    }
     else {
       const quiz = getQuiz(lesson);
       quiz.step--;
@@ -746,6 +813,14 @@ main.addEventListener('change', event => {
       refreshResults();
     }
   }
+  if (event.target.name === 'review-answer') {
+    const lesson = allTests.find(item => item.id === route.id);
+    const quiz = lesson ? quizzes.get(lesson.id) : null;
+    if (!quiz?.wrongReview) return;
+    quiz.wrongReview = chooseWrongReview(quiz.wrongReview, Number(event.target.value), lesson.questions);
+    const submit = main.querySelector('#wrong-review-form button[type=submit]');
+    if (submit) submit.disabled = quiz.wrongReview.selected === null;
+  }
   if (event.target.name === 'answer') {
     const quiz = quizzes.get(route.id);
     quiz.answers[quiz.step] = Number(event.target.value);
@@ -756,6 +831,18 @@ main.addEventListener('change', event => {
 });
 
 main.addEventListener('submit', event => {
+  if (event.target.id === 'wrong-review-form') {
+    event.preventDefault();
+    const lesson = allTests.find(item => item.id === route.id);
+    const quiz = lesson ? quizzes.get(lesson.id) : null;
+    if (!quiz?.result || quiz.wrongReview?.resultId !== quiz.result.id) return;
+    const before = quiz.wrongReview;
+    quiz.wrongReview = before.checked ? advanceWrongReview(before) : checkWrongReview(before);
+    if (quiz.wrongReview === before) return;
+    render();
+    focusMain(quiz.wrongReview.complete ? 'h1' : quiz.wrongReview.checked ? '#wrong-review-feedback-title' : 'legend');
+    return;
+  }
   if (event.target.id !== 'quiz-form') return;
   event.preventDefault();
   const lesson = (route.page === 'quiz' ? allTests : lessons).find(item => item.id === route.id);
