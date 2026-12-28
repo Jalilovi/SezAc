@@ -6,3 +6,6 @@ export const ipsDestinations = Object.freeze({
   exams: `${ips}/naec/exams`,
   simulation: `${ips}/naec/simulation`
 });
+
+// Same Google provider identity; each site keeps its own origin session.
+export const ipsAccountDestination = 'https://ips.sezarlabs.com/IormughanloPS/#/account';

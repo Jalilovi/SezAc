@@ -1,7 +1,7 @@
 import { startSignature } from './signature.js';
 import { readSezAcContinuity } from './core/v1/continuity.js';
 import { copy } from './i18n.js';
-import { ipsDestinations } from './product-links.js';
+import { ipsAccountDestination, ipsDestinations } from './product-links.js';
 import { lessons, reviews } from './lessons.js';
 import { faculties, universities, programs, words } from './catalog.js';
 import { syllabus } from './syllabus-data.js';
@@ -10,7 +10,7 @@ import { clearPreviousPractice, learningEvidence, learningProgress, rememberPrac
 import { icon } from './icons.js';
 import { missedIndexes, startWrongReview, chooseWrongReview, checkWrongReview, advanceWrongReview, wrongReviewScore } from './wrong-review.js';
 import { includesQuery, normalizeCatalogFilters, parseRoute, score, searchWords, toggleComparison } from './model.js';
-import { accountConfigured, googleSignIn, openAccount, readStudent, recordAttempt, setBookmark, signOut } from './account.js';
+import { accountConfigured, needsAccount, googleSignIn, openAccount, readStudent, recordAttempt, setBookmark, signOut } from './account.js';
 
 const main = document.querySelector('#main');
 const header = document.querySelector('#header');
@@ -55,6 +55,8 @@ let student = { attempts: [], saved: new Set() };
 let authState = accountConfigured ? 'authLoading' : 'authUnconfigured';
 let dataState = '';
 let authBusy = false;
+let authStarted = false;
+let authInitialization;
 let bookmarkBusy = false;
 let feedback = '';
 let requestNumber = 0;
@@ -80,7 +82,7 @@ function link(page, key, classes = 'button', id) {
 }
 
 function ipsLink(destination, key, classes = 'button') {
-  return `<a class="${classes}" href="${ipsDestinations[destination]}" rel="noreferrer">${t(key)}</a>`;
+  return `<a class="${classes}" href="${destination === 'account' ? ipsAccountDestination : ipsDestinations[destination]}" rel="noreferrer">${t(key)}</a>`;
 }
 
 function examHandoff() {
@@ -411,17 +413,23 @@ function programPage(program) {
 
 function panel() {
   const title = heading(t('panel'), t('accountPitch'));
-  if (!user) return `${title}<div class="reading-body account-card">
-    <span class="symbol green">${icon('user', 25)}</span><h2>${t('signIn')}</h2>
+  if (!user) return `${title}<section class="reading-body account-card" aria-labelledby="login-title">
+    <span class="symbol green">${icon('user', 25)}</span><h2 id="login-title">${t('signIn')}</h2>
+    <p>${t('accountGuestNote')}</p>
     ${message(authState, authState === 'authError' ? 'error' : '')}
-    ${authState === 'authUnconfigured' ? link('lessons', 'lessons') :
-      action('sign-in', 'google', 'button primary', authBusy || authState === 'authLoading')}
-  </div>`;
+    ${authState === 'authUnconfigured' ? '' :
+      `<button class="button account-google" type="button" data-action="sign-in" ${authBusy || authState === 'authLoading' ? 'disabled' : ''}>
+        <img src="./assets/google-g.png" width="20" height="20" alt="">${t('google')}</button>`}
+    <p class="account-separation">${t('sharedIdentityNote')}</p>
+    <div class="actions account-links">${link('lessons', 'continueGuest')}${ipsLink('account', 'ipsAccount', 'button')}</div>
+  </section>`;
+
   const attempts = student.attempts;
   const completed = new Set(attempts.map(attempt => attempt.lesson_id));
   const saved = programs.filter(program => student.saved.has(program.id));
   return `${title}
-    <div class="panel-bar"><p>${esc(user.email || '')}</p>${action('sign-out', 'signOut', 'button', authBusy)}</div>
+    <div class="panel-bar"><p>${esc(user.email || '')}</p><div class="actions">${ipsLink('account', 'ipsAccount')}${action('sign-out', 'signOut', 'button', authBusy)}</div></div>
+    <p class="account-separation">${t('sharedIdentityNote')}</p>
     ${message(feedback, feedback === 'authError' ? 'error' : 'success')}
     ${message(dataState, dataState === 'dataError' ? 'error' : '')}
     ${dataState === 'dataError' ? action('reload-data', 'tryAgain') : ''}
@@ -511,6 +519,7 @@ function routeChanged() {
   mobileOpen = false;
   feedback = '';
   render();
+  maybeInitAuth();
   window.scrollTo(0, 0);
   if (comparisonFocus && route.page === 'universities' && !route.id) {
     comparisonFocus = false;
@@ -569,16 +578,34 @@ function setUser(next) {
   if (user) void loadStudent();
 }
 
-async function initAuth() {
-  try {
-    const next = await openAccount(sessionUser => setTimeout(() => setUser(sessionUser), 0));
-    authState = '';
-    setUser(next);
-  } catch {
-    authState = 'authError';
-  }
-  if (parseRoute(location.hash).page !== route.page || parseRoute(location.hash).id !== route.id) routeChanged();
-  else reRenderAccountPage();
+function initAuth() {
+  if (authInitialization) return authInitialization;
+  authStarted = true;
+  authState = 'authLoading';
+  reRenderAccountPage();
+  authInitialization = (async () => {
+    try {
+      await openAccount(next => {
+        authState = '';
+        setUser(next);
+        reRenderAccountPage();
+      }, () => {
+        authState = 'authError';
+        setUser(null);
+        reRenderAccountPage();
+      }, () => { authState = 'authLoading'; reRenderAccountPage(); });
+      if (authState === 'authLoading') authState = '';
+    } catch {
+      authState = 'authError';
+      setUser(null);
+    }
+    if (parseRoute(location.hash).page !== route.page || parseRoute(location.hash).id !== route.id) routeChanged();
+    else reRenderAccountPage();
+  })().finally(() => { authInitialization = undefined; });
+  return authInitialization;
+}
+function maybeInitAuth() {
+  if (!authStarted && needsAccount(route.page)) void initAuth();
 }
 
 async function persistQuiz(lesson, result) {
@@ -878,4 +905,4 @@ window.addEventListener('keydown', event => {
 
 render();
 startSignature(signatureArrival);
-if (accountConfigured) void initAuth();
+maybeInitAuth();

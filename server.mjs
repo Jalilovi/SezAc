@@ -18,7 +18,8 @@ if (publicKey && !publicKey.startsWith('sb_publishable_')) {
 }
 const config = {
   supabaseUrl: process.env.SUPABASE_URL || '',
-  supabaseKey: publicKey
+  supabaseKey: publicKey,
+  authRedirect: publicKey ? `http://127.0.0.1:${port}/` : ''
 };
 
 createServer(async (request, response) => {

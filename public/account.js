@@ -1,66 +1,121 @@
 import config from './config.js';
+import { accountMayExist, callbackPresent, consumeCallback, returnKey, saveReturn, validAuthorizeUrl, validRedirect } from './auth-flow.js';
 
-const storageKey = 'sezac-oauth-return';
-const sdkUrl = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.js';
-export const accountConfigured = Boolean(config.supabaseUrl && config.supabaseKey?.startsWith('sb_publishable_'));
+const sdkUrl = new URL('./vendor/supabase-2.117.2.js', import.meta.url).href;
+const sdkIntegrity = 'sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAWGb4Hiy3Ok';
+export const accountConfigured = Boolean(config.supabaseUrl && config.supabaseKey?.startsWith('sb_publishable_') &&
+  typeof window !== 'undefined' && validRedirect(config, new URL(window.location.href)));
 let client;
+let sdkPromise;
+let clientPromise;
+let subscription;
+let generation = 0;
+let verifiedId = null;
 
+export function needsAccount(page) {
+  return accountConfigured && (page === 'panel' || callbackPresent(window.location.href) ||
+    accountMayExist(config, window.localStorage));
+}
 function loadSdk() {
-  return new Promise((resolve, reject) => {
+  if (!sdkPromise) sdkPromise = new Promise((resolve, reject) => {
     const script = document.createElement('script');
     script.src = sdkUrl;
+    script.integrity = sdkIntegrity;
+    script.crossOrigin = 'anonymous';
+    script.referrerPolicy = 'no-referrer';
     script.async = true;
-    const timeout = setTimeout(() => {
+    const fail = () => {
+      clearTimeout(timeout);
       script.remove();
-      reject(new Error('Auth SDK timed out'));
-    }, 12000);
+      reject(new Error('Authentication SDK unavailable'));
+    };
+    const timeout = setTimeout(fail, 12000);
     script.onload = () => {
       clearTimeout(timeout);
-      resolve(window.supabase);
+      if (window.supabase?.createClient) resolve(window.supabase);
+      else fail();
     };
-    script.onerror = () => {
-      clearTimeout(timeout);
-      script.remove();
-      reject(new Error('Auth SDK could not be loaded'));
-    };
+    script.onerror = fail;
     document.head.append(script);
-  });
+  }).catch(error => { sdkPromise = undefined; throw error; });
+  return sdkPromise;
+}
+async function getClient() {
+  if (!accountConfigured) throw new Error('Authentication unavailable');
+  if (!clientPromise) clientPromise = loadSdk().then(sdk => {
+    client = sdk.createClient(config.supabaseUrl, config.supabaseKey, {
+      auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true }
+    });
+    return client;
+  }).catch(error => { clientPromise = undefined; throw error; });
+  return clientPromise;
+}
+async function verifiedUser(auth, session) {
+  if (!session?.access_token) return null;
+  const { data, error } = await auth.getUser(session.access_token);
+  if (error || !data?.user?.id || data.user.id !== session.user?.id || data.user.is_anonymous) {
+    throw new Error('Session verification failed');
+  }
+  return data.user;
 }
 
-export async function openAccount(onUser) {
-  const callback = new URL(window.location.href);
-  const hasCallback = ['code', 'error', 'error_code', 'error_description']
-    .some(key => callback.searchParams.has(key));
-  const failed = callback.searchParams.has('error') || callback.searchParams.has('error_code');
-  const sdk = await loadSdk();
-  client = sdk.createClient(config.supabaseUrl, config.supabaseKey, {
-    auth: { flowType: 'pkce', detectSessionInUrl: false, persistSession: true, autoRefreshToken: true }
-  });
-  if (hasCallback) {
-    const returnPath = sessionStorage.getItem(storageKey);
-    sessionStorage.removeItem(storageKey);
-    const code = callback.searchParams.get('code');
-    for (const key of ['code', 'error', 'error_code', 'error_description']) callback.searchParams.delete(key);
-    if (/^#\/(?:[a-z0-9/-]*)$/.test(returnPath || '')) callback.hash = returnPath;
-    history.replaceState(null, '', callback);
-    if (failed || !code) throw new Error('Google sign-in did not finish');
-    const { error } = await client.auth.exchangeCodeForSession(code);
-    if (error) throw error;
+export async function openAccount(onUser, onError, onPending) {
+  // Scrub the auth code/error before loading the SDK or any other network resource.
+  const callback = consumeCallback(window.location.href, window.sessionStorage, config);
+  if (callback) history.replaceState(history.state, '', callback.clean);
+  const c = await getClient();
+  if (callback?.failed) throw new Error('Google sign-in did not finish');
+  subscription?.unsubscribe();
+  subscription = undefined;
+  const initial = ++generation;
+  if (callback?.code) {
+    const { error } = await c.auth.exchangeCodeForSession(callback.code);
+    if (error) throw new Error('Google sign-in did not finish');
   }
-  const { data, error } = await client.auth.getSession();
-  if (error) throw error;
-  client.auth.onAuthStateChange((_event, session) => onUser(session?.user ?? null));
-  return data.session?.user ?? null;
+  const publish = user => { verifiedId = user?.id ?? null; onUser(user); };
+  subscription = c.auth.onAuthStateChange((event, session) => {
+    if (event === 'INITIAL_SESSION') return;
+    const current = ++generation;
+    // Auth client callbacks may hold an internal lock; verify outside the callback.
+    // Detach the previous verified identity while a new identity is being checked.
+    setTimeout(async () => {
+      if (current !== generation) return;
+      if (verifiedId && verifiedId !== session?.user?.id) { publish(null); if (session?.user?.id) onPending?.(); }
+      try {
+        const user = await verifiedUser(c.auth, session);
+        if (current === generation) publish(user);
+      } catch {
+        if (current === generation) { publish(null); onError?.(); }
+      }
+    }, 0);
+  }).data.subscription;
+  try {
+    const { data, error } = await c.auth.getSession();
+    if (error) throw new Error('Authentication unavailable');
+    const user = await verifiedUser(c.auth, data?.session);
+    if (initial === generation) publish(user);
+  } catch (error) {
+    if (initial === generation) { publish(null); throw error; }
+  }
 }
 
 export async function googleSignIn(returnPath) {
-  const redirectTo = new URL(window.location.pathname, window.location.origin).href;
-  sessionStorage.setItem(storageKey, returnPath || window.location.hash || '#/panel');
-  const { error } = await client.auth.signInWithOAuth({ provider: 'google', options: { redirectTo } });
-  if (error) throw error;
+  const c = await getClient();
+  saveReturn(window.sessionStorage, returnPath || window.location.hash);
+  try {
+    const { data, error } = await c.auth.signInWithOAuth({
+      provider: 'google', options: { redirectTo: config.authRedirect, skipBrowserRedirect: true }
+    });
+    if (error || !validAuthorizeUrl(data?.url, config)) throw new Error('Google sign-in unavailable');
+    window.location.assign(data.url);
+  } catch (error) {
+    try { window.sessionStorage.removeItem(returnKey); } catch { /* best effort */ }
+    throw error;
+  }
 }
 
 export async function signOut() {
+  generation++;
   const { error } = await client.auth.signOut({ scope: 'local' });
   if (error) throw error;
 }
