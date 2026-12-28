@@ -1,4 +1,4 @@
-// SezarLabs-Core v1.1.0 — wire version remains 1; product copies are intentionally deployed revisions.
+// SezarLabs-Core v1.1.1 — wire version remains 1; product copies are intentionally deployed revisions.
 export const continuityVersion = 1;
 
 const sezAcBase = 'https://sezac.sezarlabs.com/public/';
@@ -27,8 +27,10 @@ export function sezAcLessonLink(topicId, locale) {
 export function quizooReviewLessonLink(review, locale) {
   if (!review || typeof review !== 'object' || Array.isArray(review) ||
     !Object.hasOwn(review, 'phase') || !Object.hasOwn(review, 'outcome') ||
-    review.phase !== 'closed' || review.outcome !== 'wrong') return null;
-  const knownTopic = quizooTopic(Object.hasOwn(review, 'questionId') ? review.questionId : undefined);
+    !Object.hasOwn(review, 'questionId') ||
+    review.phase !== 'closed' || review.outcome !== 'wrong' ||
+    typeof review.questionId !== 'string' || review.questionId.trim() === '') return null;
+  const knownTopic = quizooTopic(review.questionId);
   const topicId = Object.hasOwn(review, 'topicId') ? review.topicId : knownTopic;
   if (knownTopic !== null && topicId !== knownTopic) return null;
   return sezAcLessonLink(topicId, locale);

@@ -8,10 +8,10 @@ import { continuityVersion, readSezAcContinuity, sezAcLessonLink, quizooReviewLe
 const canonical = 'https://sezac.sezarlabs.com/public/';
 const legacy = 'https://jalilovi.github.io/SezAc/public/';
 
-test('vendored Core receiver is the exact audited v1.1.0 blob, wire version 1', () => {
+test('vendored Core receiver is the exact audited v1.1.1 blob, wire version 1', () => {
   const bytes = readFileSync(new URL('../public/core/v1/continuity.js',import.meta.url));
   const sha = createHash('sha1').update('blob '+bytes.length+'\0').update(bytes).digest('hex');
-  assert.equal(sha,'de1d17c7796f81055b6d425f1d448385e3596fb0');
+  assert.equal(sha,'2b112bb99314c5866cdc9545bf711f046733e7fc');
   assert.equal(continuityVersion,1);
   assert.ok(lessons.some(lesson=>lesson.id==='fractions'));
   assert.equal(sezAcLessonLink('math.fractions','az'),canonical+'?continuity=1&lang=az#/lessons/fractions');
@@ -40,8 +40,9 @@ test('duplicate, unknown, unsupported topic and foreign arrival do not activate 
 });
 
 test('review link is only for closed wrong known topic evidence', () => {
-  const known={phase:'closed',outcome:'wrong',topicId:'math.fractions'};
+  const known={phase:'closed',outcome:'wrong',questionId:'demo-m2',topicId:'math.fractions'};
   assert.equal(quizooReviewLessonLink(known,'ka'),canonical+'?continuity=1&lang=ka#/lessons/fractions');
+  assert.equal(quizooReviewLessonLink({phase:'closed',outcome:'wrong',topicId:'math.fractions'},'ka'),null);
   assert.equal(quizooReviewLessonLink({...known,outcome:'correct'},'ka'),null);
   assert.equal(quizooReviewLessonLink({...known,phase:'open'},'ka'),null);
   assert.equal(quizooReviewLessonLink({...known,topicId:'unreviewed'},'ka'),null);
